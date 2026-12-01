@@ -6,3 +6,6 @@ seed_project_name   = "banorte-bootstrap-seed"
 billing_account     = "000000-000000-000000"
 github_repo         = "owner/repo"
 region              = "us-central1" # us-central1 | us-east4
+
+# grp-billing-admins: roles/billing.admin en la cuenta de facturación.
+# billing_admin_members = ["group:grp-billing-admins@googlegroups.com"]

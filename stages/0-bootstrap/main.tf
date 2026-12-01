@@ -50,20 +50,44 @@ module "seed_project" {
   # Proyecto existente: el ID no sigue la convención; el nombre visible sí.
   enforce_name_prefix = false
 
+  # APIs de las etapas 0 a 5: al ser el proyecto de cuota, deben estar
+  # habilitadas aquí. Detalle por etapa en README.md.
   activate_apis = [
     "accesscontextmanager.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "backupdr.googleapis.com",
+    "billingbudgets.googleapis.com",
+    "certificatemanager.googleapis.com",
+    "cloudasset.googleapis.com",
     "cloudbilling.googleapis.com",
     "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
+    "container.googleapis.com",
+    "dns.googleapis.com",
+    "file.googleapis.com",
+    "gkebackup.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
+    "ids.googleapis.com",
     "logging.googleapis.com",
+    "memorystore.googleapis.com",
+    "monitoring.googleapis.com",
+    "networkconnectivity.googleapis.com",
+    "networkmanagement.googleapis.com",
+    "networksecurity.googleapis.com",
+    "networkservices.googleapis.com",
     "orgpolicy.googleapis.com",
+    "redis.googleapis.com",
+    "run.googleapis.com",
     "secretmanager.googleapis.com",
+    "securitycenter.googleapis.com",
+    "servicenetworking.googleapis.com",
     "serviceusage.googleapis.com",
+    "sqladmin.googleapis.com",
     "storage.googleapis.com",
     "sts.googleapis.com",
+    "vpcaccess.googleapis.com",
   ]
 }
 
@@ -102,10 +126,10 @@ module "kms" {
 }
 
 # Agente de servicio de GCS; email desconocido hasta crear el proyecto.
+# Sin depends_on sobre el módulo: al cambiar sus APIs, la lectura se aplazaría
+# al apply y Terraform reemplazaría el permiso del agente sobre la llave.
 data "google_storage_project_service_account" "gcs" {
   project = module.seed_project.project_id
-
-  depends_on = [module.seed_project]
 }
 
 resource "google_kms_crypto_key_iam_member" "gcs_agent" {
