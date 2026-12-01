@@ -1,0 +1,260 @@
+name: pr-plan
+
+# Plan, políticas OPA y costo de cada etapa/entorno modificado.
+# El repositorio es público: los logs y el comentario se enmascaran y nunca se
+# suben como artefacto el plan, su JSON ni las credenciales.
+# Nunca usar pull_request_target: este workflow ejecuta código del PR.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Sin cancelar: interrumpir un plan puede dejar el estado bloqueado.
+  group: pr-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+      count: ${{ steps.targets.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Historial para comparar contra la base del PR.
+          persist-credentials: false
+
+      - name: Instalar conftest
+        run: bash .github/scripts/install-tools.sh conftest
+
+      - name: Probar políticas y scripts
+        run: |
+          conftest verify --policy policies
+          python3 -m unittest discover --start-directory .github/scripts/tests --verbose
+
+      - name: Detectar etapas y entornos modificados
+        id: targets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/detect_targets.py --base "$BASE_SHA" --head "$HEAD_SHA" --out "$RUNNER_TEMP/detect.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-plan-detect
+          path: ${{ runner.temp }}/detect.json
+          retention-days: 1
+          overwrite: true
+
+  plan:
+    name: plan (${{ matrix.target }})
+    needs: detect
+    # Los PR de forks y de Dependabot no reciben credenciales ni secretos.
+    if: >-
+      needs.detect.outputs.count != '0' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.detect.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.16.0"
+          terraform_wrapper: false
+
+      - name: Instalar conftest e Infracost
+        run: |
+          bash .github/scripts/install-tools.sh conftest infracost
+          mkdir -p "$RUNNER_TEMP/pr-plan/fragment"
+          echo "WORK=$RUNNER_TEMP/pr-plan" >>"$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars[matrix.sa_var] }}
+
+      - name: terraform plan
+        id: plan
+        env:
+          TARGET_DIR: ${{ matrix.dir }}
+          STATE_PREFIX: ${{ matrix.prefix }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          TARGET_ENVIRONMENT: ${{ matrix.environment }}
+          TF_IN_AUTOMATION: "true"
+          # Terraform ignora los TF_VAR_ de variables que la raíz no declara.
+          TF_VAR_org_id: ${{ secrets.GCP_ORG_ID }}
+          TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
+          TF_VAR_seed_project_id: ${{ vars.GCP_SEED_PROJECT }}
+          TF_VAR_state_bucket: ${{ vars.STATE_BUCKET }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          if [ -n "$TARGET_ENVIRONMENT" ]; then export TF_VAR_environment="$TARGET_ENVIRONMENT"; fi
+
+          # La salida va a archivo y solo se imprime enmascarada.
+          run_masked() {
+            local log="$WORK/$1.log" rc=0
+            shift
+            "$@" >"$log" 2>&1 || rc=$?
+            python3 "$GITHUB_WORKSPACE/.github/scripts/mask.py" "$log"
+            return "$rc"
+          }
+
+          run_masked init terraform -chdir="$TARGET_DIR" init -input=false -no-color \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$STATE_PREFIX"
+          run_masked plan terraform -chdir="$TARGET_DIR" plan -input=false -no-color \
+            -lock-timeout=5m -out="$WORK/tfplan"
+          # El JSON contiene los valores de las variables: no se imprime.
+          terraform -chdir="$TARGET_DIR" show -json "$WORK/tfplan" >"$WORK/plan.json"
+
+      - name: Evaluar políticas (OPA)
+        id: conftest
+        if: steps.plan.outcome == 'success'
+        env:
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          rc=0
+          conftest test "$WORK/plan.json" --policy policies --output json >"$WORK/conftest.json" 2>"$WORK/conftest.log" || rc=$?
+          python3 .github/scripts/mask.py "$WORK/conftest.json" "$WORK/conftest.log"
+          exit "$rc"
+
+      - name: Estimar costo (Infracost)
+        id: infracost
+        # Se estima aunque OPA falle. Un fallo aquí no bloquea el PR.
+        if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+          INFRACOST_ENABLE_CLOUD: "false" # No publicar la ejecución en Infracost Cloud.
+          INFRACOST_SKIP_UPDATE_CHECK: "true"
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          rc=0
+          infracost breakdown --path "$WORK/plan.json" --format json --out-file "$WORK/cost.json" >"$WORK/infracost.log" 2>&1 || rc=$?
+          python3 .github/scripts/mask.py "$WORK/infracost.log"
+          exit "$rc"
+
+      - name: Resumir resultado
+        if: ${{ !cancelled() }}
+        env:
+          TARGET: ${{ matrix.target }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          CONFTEST_OUTCOME: ${{ steps.conftest.outcome }}
+          INFRACOST_OUTCOME: ${{ steps.infracost.outcome }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: python3 .github/scripts/report.py fragment --target "$TARGET" --work "$WORK" --out "$WORK/fragment/fragment.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: pr-plan-fragment-${{ matrix.slug }}
+          path: ${{ runner.temp }}/pr-plan/fragment/fragment.json # Solo el resumen enmascarado.
+          retention-days: 1
+          overwrite: true
+
+  # Publica el comentario y da el resultado único: usar "pr-plan" como check requerido.
+  report:
+    name: pr-plan
+    needs: [detect, plan]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.detect.result == 'success'
+        with:
+          name: pr-plan-detect
+          path: ${{ runner.temp }}/detect
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.detect.result == 'success'
+        with:
+          pattern: pr-plan-fragment-*
+          path: ${{ runner.temp }}/fragments
+
+      - name: Generar comentario
+        if: needs.detect.result == 'success'
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          python3 .github/scripts/report.py comment --detect "$RUNNER_TEMP/detect/detect.json" \
+            --fragments "$RUNNER_TEMP/fragments" --run-url "$RUN_URL" --out "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar comentario en el PR
+        # En forks y Dependabot el token es de solo lectura.
+        if: >-
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+        with:
+          script: |
+            const fs = require('fs');
+            const temp = process.env.RUNNER_TEMP;
+            const marker = '<!-- pr-plan -->';
+            const target = { ...context.repo, issue_number: context.issue.number };
+
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, per_page: 100 });
+            const previous = comments.find(
+              (c) => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker),
+            );
+
+            let body;
+            let relevant = false;
+            if (process.env.DETECT_RESULT === 'success') {
+              body = fs.readFileSync(`${temp}/comment.md`, 'utf8');
+              const detect = JSON.parse(fs.readFileSync(`${temp}/detect/detect.json`, 'utf8'));
+              relevant = detect.targets.length + detect.skipped.length > 0;
+            } else {
+              body = `${marker}\n## Terraform plan\n\n❌ Fallaron las pruebas o la detección: no hay resultados para este commit.`;
+            }
+
+            // Un PR sin cambios en etapas solo actualiza un comentario que ya exista.
+            if (previous) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else if (relevant) {
+              await github.rest.issues.createComment({ ...target, body });
+            }
+
+      - name: Resultado
+        if: ${{ always() }}
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          TARGET_COUNT: ${{ needs.detect.outputs.count }}
+        run: |
+          if [ "$DETECT_RESULT" != "success" ]; then
+            echo "::error::Fallaron las pruebas o la detección de etapas."
+            exit 1
+          fi
+          if [ "$TARGET_COUNT" != "0" ] && [ "$PLAN_RESULT" != "success" ]; then
+            echo "::error::Plan u OPA sin éxito (resultado: $PLAN_RESULT). Los PR de forks o Dependabot deben llevarse a una rama del repositorio."
+            exit 1
+          fi

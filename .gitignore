@@ -21,3 +21,7 @@ terraform.rc
 *.tfvars
 !*.tfvars.example
 # .terraform.lock.hcl se versiona deliberadamente.
+
+# CI: scripts de Python y credenciales temporales de google-github-actions/auth.
+__pycache__/
+gha-creds-*.json
