@@ -28,6 +28,33 @@ terraform plan -var-file=terraform.tfvars
 
 Para las etapas 0 a 2 el prefijo es `<etapa>` (por ejemplo `1-org`). `terraform apply` lo ejecuta un humano tras revisar el plan.
 
+## Validación en pull requests
+
+| Workflow | Qué hace |
+|---|---|
+| `pr-validate.yml` | `fmt`, `validate`, `test`, `tflint` y `checkov` de las carpetas modificadas, sin credenciales. |
+| `pr-plan.yml` | `plan` de cada etapa y entorno modificados, [políticas OPA](policies/README.md), costo con Infracost y un comentario en el PR. |
+
+`pr-plan.yml`:
+
+- Planifica `stages/1-org` a `stages/5-workloads`. `stages/0-bootstrap` se aplica a mano y queda fuera.
+- Un cambio en la raíz de una etapa 3 a 5 planifica sus tres entornos; un cambio en un módulo, las raíces que lo usan. Las raíces sin recursos se omiten.
+- Se autentica con Workload Identity Federation e impersona la cuenta de la etapa.
+- Falla si falla el plan o alguna política. Un fallo de Infracost solo se reporta.
+- El check a exigir en la protección de `main` es `pr-plan`.
+- Los PR de forks y de Dependabot no se planifican (sin credenciales); si tocan una etapa con recursos, el check falla.
+
+Configuración del repositorio en GitHub:
+
+| Tipo | Nombre |
+|---|---|
+| Variables | `WIF_PROVIDER`, `STATE_BUCKET`, `GCP_SEED_PROJECT`, `SA_TF_ORG`, `SA_TF_SECURITY`, `SA_TF_NETWORKS`, `SA_TF_PROJECTS`, `SA_TF_WORKLOAD` |
+| Secretos | `GCP_ORG_ID`, `GCP_BILLING_ACCOUNT`, `INFRACOST_API_KEY` |
+
+Los `*.tfvars` no se versionan: en CI solo llegan `org_id`, `billing_account`, `seed_project_id`, `state_bucket` y `environment` (en las etapas 3 a 5) como `TF_VAR_*`. Las demás variables necesitan un valor por defecto.
+
+El repositorio es público: la cuenta de facturación y el ID de la organización se enmascaran en logs y comentario, y no se publica el plan como artefacto.
+
 ## Estructura
 
 - `modules/`: módulos reutilizables, sin backend.
