@@ -1,10 +1,10 @@
-# Primera ejecución: backend local (terraform.tfstate, ignorado por git).
-# Migración tras crear el bucket: descomentar y ejecutar
+# Estado remoto en el bucket del proyecto semilla.
+# Sin bucket (primera ejecución): comentar el bloque, aplicar y ejecutar
 #   terraform init -migrate-state
-#
-# terraform {
-#   backend "gcs" {
-#     bucket = "banorte-bootstrap-seed-tfstate"
-#     prefix = "0-bootstrap"
-#   }
-# }
+
+terraform {
+  backend "gcs" {
+    bucket = "banorte-bootstrap-seed-tfstate"
+    prefix = "0-bootstrap"
+  }
+}
