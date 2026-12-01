@@ -18,6 +18,8 @@ Dentro de las etapas 3 a 5, los entornos se despliegan en orden: `dev`, luego `q
 
 ## Inicialización de una etapa
 
+Cada raíz necesita su propio `backend.tf` con `backend "gcs" {}`, también cada `envs/<entorno>`: Terraform no lee el de la carpeta superior.
+
 ```bash
 cd stages/3-networks/envs/dev
 terraform init -backend-config="bucket=<bucket-semilla>" -backend-config="prefix=3-networks/dev"
@@ -26,7 +28,9 @@ terraform validate
 terraform plan -var-file=terraform.tfvars
 ```
 
-Para las etapas 0 a 2 el prefijo es `<etapa>` (por ejemplo `1-org`). `terraform apply` lo ejecuta un humano tras revisar el plan.
+Para las etapas 0 a 2 el prefijo es `<etapa>` (por ejemplo `1-org`). En `3-networks`, `hub` y `onprem-sim` (solo demo) usan los prefijos `3-networks/hub` y `3-networks/onprem-sim` y se despliegan antes que los entornos.
+
+`stages/0-bootstrap` lo aplica una persona tras revisar el plan. Las etapas 1 a 5 las aplica el workflow [`apply`](.github/workflows/README.md): en `dev` (y `org`) al hacer merge a `main`, y en `qa` o `prod` por promoción manual.
 
 ## Validación en pull requests
 
@@ -38,7 +42,7 @@ Para las etapas 0 a 2 el prefijo es `<etapa>` (por ejemplo `1-org`). `terraform 
 `pr-plan.yml`:
 
 - Planifica `stages/1-org` a `stages/5-workloads`. `stages/0-bootstrap` se aplica a mano y queda fuera.
-- Un cambio en la raíz de una etapa 3 a 5 planifica sus tres entornos; un cambio en un módulo, las raíces que lo usan. Las raíces sin recursos se omiten.
+- Un cambio en los archivos comunes de una etapa 3 a 5 planifica todas sus raíces (los tres entornos y, en `3-networks`, `hub` y `onprem-sim`); un cambio en un módulo, las raíces que lo usan. Las raíces sin recursos se omiten.
 - Se autentica con Workload Identity Federation e impersona la cuenta de la etapa.
 - Falla si falla el plan o alguna política. Un fallo de Infracost solo se reporta.
 - El check a exigir en la protección de `main` es `pr-plan`.
@@ -51,7 +55,7 @@ Configuración del repositorio en GitHub:
 | Variables | `WIF_PROVIDER`, `STATE_BUCKET`, `GCP_SEED_PROJECT`, `SA_TF_ORG`, `SA_TF_SECURITY`, `SA_TF_NETWORKS`, `SA_TF_PROJECTS`, `SA_TF_WORKLOAD` |
 | Secretos | `GCP_ORG_ID`, `GCP_BILLING_ACCOUNT`, `INFRACOST_API_KEY` |
 
-Los `*.tfvars` no se versionan: en CI solo llegan `org_id`, `billing_account`, `seed_project_id`, `state_bucket` y `environment` (en las etapas 3 a 5) como `TF_VAR_*`. Las demás variables necesitan un valor por defecto.
+Los `*.tfvars` no se versionan: en CI solo llegan `org_id`, `billing_account`, `seed_project_id`, `state_bucket` y `environment` (en las raíces `envs/`) como `TF_VAR_*`. Las demás variables necesitan un valor por defecto.
 
 El repositorio es público: la cuenta de facturación y el ID de la organización se enmascaran en logs y comentario, y no se publica el plan como artefacto.
 

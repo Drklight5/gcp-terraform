@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from detect_targets import detect  # noqa: E402
+from detect_targets import detect, for_merge, promote, required_environments  # noqa: E402
 
 RESOURCE = {"main.tf": 'resource "google_compute_network" "vpc" {\n}\n'}
 EMPTY = {"versions.tf": 'terraform {\n  required_version = "~> 1.16.0"\n}\n'}
@@ -39,6 +39,27 @@ class DetectTest(unittest.TestCase):
     def test_solo_el_entorno_modificado(self):
         head = {f"stages/3-networks/envs/{e}": RESOURCE for e in ("dev", "qa", "prod")}
         self.assertEqual(run(["stages/3-networks/envs/qa/main.tf"], head), (["3-networks/qa"], []))
+
+    def test_hub_y_onprem_sim_son_raices_propias(self):
+        head = {f"stages/3-networks/{u}": RESOURCE for u in ("hub", "onprem-sim", "envs/dev")}
+        self.assertEqual(run(["stages/3-networks/hub/main.tf"], head), (["3-networks/hub"], []))
+        targets, _ = detect(
+            ["stages/3-networks/onprem-sim/main.tf"], lambda d: head.get(d, {}), lambda d: {}
+        )
+        self.assertEqual(targets[0]["dir"], "stages/3-networks/onprem-sim")
+        self.assertEqual(targets[0]["prefix"], "3-networks/onprem-sim")
+        self.assertEqual(targets[0]["environment"], "")
+
+    def test_orden_de_networks(self):
+        head = {f"stages/3-networks/{u}": RESOURCE for u in ("hub", "onprem-sim", "envs/dev")}
+        targets, skipped = run(["stages/3-networks/versions.tf"], head)
+        self.assertEqual(targets, ["3-networks/hub", "3-networks/onprem-sim", "3-networks/dev"])
+        self.assertEqual(skipped, ["3-networks/qa", "3-networks/prod"])
+
+    def test_hub_solo_es_raiz_propia_en_networks(self):
+        head = {f"stages/4-projects/envs/{e}": RESOURCE for e in ("dev", "qa", "prod")}
+        targets, _ = run(["stages/4-projects/hub/main.tf"], head)
+        self.assertEqual(targets, ["4-projects/dev", "4-projects/qa", "4-projects/prod"])
 
     def test_archivo_comun_afecta_los_entornos_y_omite_los_vacios(self):
         head = {"stages/5-workloads/envs/dev": RESOURCE, "stages/5-workloads/envs/qa": EMPTY}
@@ -98,6 +119,57 @@ class DetectTest(unittest.TestCase):
     def test_modulo_sin_uso_no_dispara(self):
         head = {"stages/1-org": RESOURCE}
         self.assertEqual(run(["modules/kms/main.tf"], head), ([], []))
+
+
+class ApplyTest(unittest.TestCase):
+    HEAD = {
+        "stages/1-org": RESOURCE,
+        "stages/3-networks/hub": RESOURCE,
+        "stages/3-networks/onprem-sim": RESOURCE,
+        **{f"stages/3-networks/envs/{e}": RESOURCE for e in ("dev", "qa", "prod")},
+        "stages/4-projects/envs/qa": RESOURCE,
+    }
+
+    def read(self, directory):
+        return self.HEAD.get(directory, {})
+
+    def test_merge_no_aplica_qa_ni_prod(self):
+        changed = [
+            "stages/1-org/main.tf",
+            "stages/3-networks/versions.tf",
+            "stages/4-projects/envs/qa/main.tf",
+        ]
+        targets, _ = detect(changed, self.read, lambda d: {})
+        self.assertEqual(
+            [t["target"] for t in for_merge(targets)],
+            ["1-org", "3-networks/hub", "3-networks/onprem-sim", "3-networks/dev"],
+        )
+
+    def test_promocion_de_networks_incluye_hub_sin_onprem_sim(self):
+        targets, skipped = promote("3-networks", "prod", self.read)
+        self.assertEqual([t["target"] for t in targets], ["3-networks/hub", "3-networks/prod"])
+        self.assertEqual(skipped, [])
+
+    def test_promocion_de_otra_etapa(self):
+        targets, _ = promote("4-projects", "qa", self.read)
+        self.assertEqual([t["target"] for t in targets], ["4-projects/qa"])
+        targets, skipped = promote("4-projects", "prod", self.read)
+        self.assertEqual(targets, [])
+        self.assertEqual(skipped[0]["target"], "4-projects/prod")
+
+    def test_promocion_invalida(self):
+        for stage, env in (("1-org", "qa"), ("0-bootstrap", "qa"), ("3-networks", "dev"), (None, None)):
+            with self.assertRaises(ValueError):
+                promote(stage, env, self.read)
+
+    def test_entornos_que_exigen_revisores(self):
+        org = [{"target": "2-security"}]
+        networks = [{"target": "3-networks/dev"}]
+        self.assertEqual(required_environments(org, "dev"), ["org"])
+        self.assertEqual(required_environments(networks, "dev"), [])
+        self.assertEqual(required_environments(networks, "qa"), [])
+        self.assertEqual(required_environments(networks, "prod"), ["prod"])
+        self.assertEqual(required_environments([], "prod"), [])
 
 
 if __name__ == "__main__":

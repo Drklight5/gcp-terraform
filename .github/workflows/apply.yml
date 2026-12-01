@@ -1,0 +1,206 @@
+name: apply
+
+# merge a main    -> aplica las etapas modificadas (1-org y 2-security con el
+#                    entorno org; el resto en dev).
+# ejecución manual -> promueve una etapa a qa o prod.
+# Orden, entornos y aprobaciones: README.md de esta carpeta.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    #checkov:skip=CKV_GHA_7:Entradas de lista cerrada para promover; no alteran el código que se aplica.
+    inputs:
+      etapa:
+        description: Etapa a promover
+        required: true
+        type: choice
+        options: [3-networks, 4-projects, 5-workloads]
+      entorno:
+        description: Entorno destino
+        required: true
+        type: choice
+        options: [qa, prod]
+
+permissions:
+  contents: read
+
+# Los merges se aplican de uno en uno y en orden, sin descartar los pendientes.
+# Cada promoción va aparte; apply-root.yml impide dos applies de la misma raíz.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'apply-merge' || format('apply-dispatch-{0}', github.run_id) }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # Consultar la protección de los entornos.
+    outputs:
+      selected: ${{ steps.targets.outputs.selected }}
+      environment: ${{ steps.targets.outputs.environment }}
+    steps:
+      - name: Solo desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::apply solo se ejecuta desde la rama main."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Historial para comparar contra el commit anterior.
+          persist-credentials: false
+
+      - name: Probar scripts
+        run: python3 -m unittest discover --start-directory .github/scripts/tests
+
+      - name: Seleccionar raíces
+        id: targets
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          ETAPA: ${{ inputs.etapa }}
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            args=(--apply merge --base "$BEFORE" --head "$SHA")
+          else
+            args=(--apply promote --stage "$ETAPA" --env "$ENTORNO")
+          fi
+          python3 .github/scripts/detect_targets.py "${args[@]}" --out "$RUNNER_TEMP/detect.json"
+
+      # Falla cerrado: GitHub crea sin protección un entorno que no exista.
+      - name: Exigir revisores en org y prod
+        if: steps.targets.outputs.required_environments != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED: ${{ steps.targets.outputs.required_environments }}
+        run: python3 .github/scripts/check_environments.py $REQUIRED
+
+      - name: Avisar si onprem-sim está desactivado
+        if: >-
+          contains(steps.targets.outputs.selected, '3-networks/onprem-sim') &&
+          vars.ENABLE_ONPREM_SIM != 'true'
+        run: echo "::notice::onprem-sim cambió pero no se aplica (ENABLE_ONPREM_SIM no es true)."
+
+  # Cadena en orden de despliegue. Cada job depende de todos los anteriores:
+  # uno omitido no detiene la cadena; un fallo o un rechazo sí (`!failure()`).
+  org:
+    name: 1-org
+    needs: [detect]
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.detect.outputs.selected || '[]'), '1-org') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 1-org
+      dir: stages/1-org
+      sa_var: SA_TF_ORG
+      github_environment: org
+
+  security:
+    name: 2-security
+    needs: [detect, org]
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.detect.outputs.selected || '[]'), '2-security') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 2-security
+      dir: stages/2-security
+      sa_var: SA_TF_SECURITY
+      github_environment: org
+
+  hub:
+    name: 3-networks/hub
+    needs: [detect, org, security]
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.detect.outputs.selected || '[]'), '3-networks/hub') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 3-networks/hub
+      dir: stages/3-networks/hub
+      sa_var: SA_TF_NETWORKS
+      # dev en un merge; qa o prod en una promoción.
+      github_environment: ${{ needs.detect.outputs.environment }}
+
+  onprem-sim:
+    name: 3-networks/onprem-sim
+    needs: [detect, org, security, hub]
+    # Solo demo: requiere la variable del repositorio ENABLE_ONPREM_SIM=true.
+    if: >-
+      ${{ !failure() && !cancelled() && vars.ENABLE_ONPREM_SIM == 'true' &&
+      contains(fromJSON(needs.detect.outputs.selected || '[]'), '3-networks/onprem-sim') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 3-networks/onprem-sim
+      dir: stages/3-networks/onprem-sim
+      sa_var: SA_TF_NETWORKS
+      github_environment: dev
+
+  networks:
+    name: 3-networks
+    needs: [detect, org, security, hub, onprem-sim]
+    if: >-
+      ${{ !failure() && !cancelled() &&
+      contains(fromJSON(needs.detect.outputs.selected || '[]'), format('3-networks/{0}', needs.detect.outputs.environment)) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 3-networks/${{ needs.detect.outputs.environment }}
+      dir: stages/3-networks/envs/${{ needs.detect.outputs.environment }}
+      sa_var: SA_TF_NETWORKS
+      github_environment: ${{ needs.detect.outputs.environment }}
+      tf_environment: ${{ needs.detect.outputs.environment }}
+
+  projects:
+    name: 4-projects
+    needs: [detect, org, security, hub, onprem-sim, networks]
+    if: >-
+      ${{ !failure() && !cancelled() &&
+      contains(fromJSON(needs.detect.outputs.selected || '[]'), format('4-projects/{0}', needs.detect.outputs.environment)) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 4-projects/${{ needs.detect.outputs.environment }}
+      dir: stages/4-projects/envs/${{ needs.detect.outputs.environment }}
+      sa_var: SA_TF_PROJECTS
+      github_environment: ${{ needs.detect.outputs.environment }}
+      tf_environment: ${{ needs.detect.outputs.environment }}
+
+  workloads:
+    name: 5-workloads
+    needs: [detect, org, security, hub, onprem-sim, networks, projects]
+    if: >-
+      ${{ !failure() && !cancelled() &&
+      contains(fromJSON(needs.detect.outputs.selected || '[]'), format('5-workloads/{0}', needs.detect.outputs.environment)) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 5-workloads/${{ needs.detect.outputs.environment }}
+      dir: stages/5-workloads/envs/${{ needs.detect.outputs.environment }}
+      sa_var: SA_TF_WORKLOAD
+      github_environment: ${{ needs.detect.outputs.environment }}
+      tf_environment: ${{ needs.detect.outputs.environment }}

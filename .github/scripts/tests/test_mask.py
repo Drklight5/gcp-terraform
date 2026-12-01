@@ -1,5 +1,7 @@
 import os
+import subprocess
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,6 +44,31 @@ class MaskTest(unittest.TestCase):
     def test_no_altera_texto_normal(self):
         text = "module.seed.google_project.this us-central1 projects/849775 uuid 123e4567-e89b-12d3-a456-426614174000"
         self.assertEqual(mask(text, ENV), text)
+
+    def test_entrada_estandar_linea_por_linea(self):
+        script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mask.py")
+        process = subprocess.Popen(
+            [sys.executable, "-u", script],
+            env={**os.environ, **ENV},
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+        )
+        # Si la línea no saliera antes de cerrar la entrada, el temporizador evita el bloqueo.
+        watchdog = threading.Timer(30, process.kill)
+        watchdog.start()
+        try:
+            process.stdin.write("org 123456789012\n")
+            process.stdin.flush()
+            self.assertEqual(process.stdout.readline(), "org [ORG_ID]\n")
+            rest, _ = process.communicate("cuenta 0A1B2C-3D4E5F-6A7B8C")
+        finally:
+            watchdog.cancel()
+            process.kill()
+            process.wait()
+            process.stdin.close()
+            process.stdout.close()
+        self.assertEqual(rest, "cuenta [BILLING_ACCOUNT]")
 
     def test_secreto_corto_o_vacio_se_ignora(self):
         self.assertEqual(mask("abc 1", {"MASK_ORG_ID": "1", "MASK_BILLING_ACCOUNT": ""}), "abc 1")
