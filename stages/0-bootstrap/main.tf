@@ -42,9 +42,13 @@ module "seed_project" {
   environment     = "bootstrap"
   domain          = "seed"
   project_id      = var.seed_project_id
+  project_name    = var.seed_project_name
   folder_id       = google_folder.bootstrap.folder_id
   billing_account = var.billing_account
   labels          = local.labels
+
+  # Proyecto existente: el ID no sigue la convención; el nombre visible sí.
+  enforce_name_prefix = false
 
   activate_apis = [
     "accesscontextmanager.googleapis.com",
@@ -79,6 +83,9 @@ resource "google_project_iam_audit_config" "seed" {
   audit_log_config {
     log_type = "DATA_WRITE"
   }
+
+  # Requiere las APIs habilitadas.
+  depends_on = [module.seed_project]
 }
 
 module "kms" {

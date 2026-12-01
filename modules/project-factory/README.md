@@ -67,6 +67,7 @@ No modules.
 | <a name="input_deletion_policy"></a> [deletion\_policy](#input\_deletion\_policy) | Política de borrado del proyecto: PREVENT, ABANDON o DELETE. | `string` | `"PREVENT"` | no |
 | <a name="input_domain"></a> [domain](#input\_domain) | Dominio funcional usado en los nombres (banorte-<entorno>-<dominio>-<recurso>). | `string` | n/a | yes |
 | <a name="input_enable_budget"></a> [enable\_budget](#input\_enable\_budget) | Crea un presupuesto de facturación para el proyecto. | `bool` | `false` | no |
+| <a name="input_enforce_name_prefix"></a> [enforce\_name\_prefix](#input\_enforce\_name\_prefix) | Exige el prefijo banorte- en project\_id. false solo para proyectos existentes. | `bool` | `true` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod o bootstrap (etapa 0). | `string` | n/a | yes |
 | <a name="input_folder_id"></a> [folder\_id](#input\_folder\_id) | Carpeta destino: ID numérico o folders/<id>. | `string` | n/a | yes |
 | <a name="input_labels"></a> [labels](#input\_labels) | Etiquetas obligatorias: env, app, owner, cost\_center. managed\_by se fuerza a terraform. | `map(string)` | n/a | yes |

@@ -26,7 +26,7 @@ run "nombres_y_cmek" {
   command = plan
 
   assert {
-    condition     = module.seed_project.project_id == "banorte-bootstrap-seed"
+    condition     = module.seed_project.project_id == "terraform-bnt"
     error_message = "Proyecto semilla con nombre incorrecto."
   }
 
@@ -125,7 +125,7 @@ run "rechaza_proyecto_invalido" {
   command = plan
 
   variables {
-    seed_project_id = "otro-proyecto"
+    seed_project_id = "Proyecto_Invalido"
   }
 
   expect_failures = [var.seed_project_id]

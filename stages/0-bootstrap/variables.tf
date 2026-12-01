@@ -21,11 +21,22 @@ variable "bootstrap_folder_id" {
 variable "seed_project_id" {
   description = "ID del proyecto semilla existente."
   type        = string
+  default     = "terraform-bnt"
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.seed_project_id))
+    error_message = "seed_project_id debe tener 6-30 caracteres: minúsculas, dígitos o guiones."
+  }
+}
+
+variable "seed_project_name" {
+  description = "Nombre visible del proyecto semilla."
+  type        = string
   default     = "banorte-bootstrap-seed"
 
   validation {
-    condition     = can(regex("^banorte-[a-z0-9-]{1,21}[a-z0-9]$", var.seed_project_id))
-    error_message = "seed_project_id debe empezar con banorte-, tener como máximo 30 caracteres y usar minúsculas, dígitos o guiones."
+    condition     = can(regex("^banorte-[a-z0-9-]{1,22}$", var.seed_project_name))
+    error_message = "seed_project_name debe empezar con banorte- y tener como máximo 30 caracteres."
   }
 }
 

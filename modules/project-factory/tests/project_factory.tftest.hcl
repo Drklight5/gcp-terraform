@@ -134,6 +134,32 @@ run "project_id_explicito_bootstrap" {
   }
 }
 
+run "rechaza_id_sin_prefijo" {
+  command = plan
+
+  variables {
+    name_suffix = null
+    project_id  = "proyecto-externo"
+  }
+
+  expect_failures = [var.project_id]
+}
+
+run "admite_id_sin_prefijo" {
+  command = plan
+
+  variables {
+    name_suffix         = null
+    project_id          = "proyecto-externo"
+    enforce_name_prefix = false
+  }
+
+  assert {
+    condition     = google_project.this.project_id == "proyecto-externo"
+    error_message = "El ID externo no se aplicó."
+  }
+}
+
 run "rechaza_sin_id_ni_sufijo" {
   command = plan
 

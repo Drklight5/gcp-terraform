@@ -1,7 +1,8 @@
 # Copiar a terraform.tfvars y completar. No incluir secretos: se leen de Secret Manager.
 org_id              = "000000000000"
 bootstrap_folder_id = "000000000000" # sin el prefijo folders/
-seed_project_id     = "banorte-bootstrap-seed"
+seed_project_id     = "terraform-bnt"
+seed_project_name   = "banorte-bootstrap-seed"
 billing_account     = "000000-000000-000000"
 github_repo         = "owner/repo"
 region              = "us-central1" # us-central1 | us-east4
