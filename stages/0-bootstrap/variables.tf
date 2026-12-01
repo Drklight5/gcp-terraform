@@ -60,6 +60,18 @@ variable "github_repo" {
   }
 }
 
+variable "billing_admin_members" {
+  description = "Miembros con roles/billing.admin en la cuenta de facturación (grp-billing-admins), como group:<correo> o user:<correo>."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for m in var.billing_admin_members : can(regex("^(group|user):[^@ ]+@[^@ ]+$", m))])
+    error_message = "Cada miembro debe tener el formato group:<correo> o user:<correo>."
+  }
+}
+
 variable "region" {
   description = "Región de la llave KMS y del bucket de estado: us-central1 (primaria) o us-east4 (DR)."
   type        = string

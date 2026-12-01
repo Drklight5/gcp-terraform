@@ -68,6 +68,72 @@ run "cuentas_y_roles" {
     condition     = google_billing_account_iam_member.projects_billing_user.role == "roles/billing.user"
     error_message = "sa-tf-projects requiere billing.user."
   }
+
+  assert {
+    condition     = google_billing_account_iam_member.org_billing_user.role == "roles/billing.user"
+    error_message = "sa-tf-org requiere billing.user."
+  }
+
+  assert {
+    condition = toset([for k, b in google_organization_iam_member.tf : b.role if startswith(k, "org/")]) == toset([
+      "roles/logging.configWriter",
+      "roles/orgpolicy.policyAdmin",
+      "roles/resourcemanager.folderAdmin",
+      "roles/resourcemanager.organizationAdmin",
+      "roles/resourcemanager.organizationViewer",
+      "roles/resourcemanager.projectCreator",
+      "roles/resourcemanager.tagAdmin",
+    ])
+    error_message = "Roles de organización de sa-tf-org incorrectos."
+  }
+
+  assert {
+    condition     = toset(keys(google_project_iam_member.tf_quota)) == toset(["org", "security", "networks", "projects", "workloads"]) && alltrue([for b in google_project_iam_member.tf_quota : b.role == "roles/serviceusage.serviceUsageConsumer"])
+    error_message = "Cada cuenta debe poder usar el proyecto semilla como proyecto de cuota."
+  }
+
+  assert {
+    condition     = length(google_billing_account_iam_member.billing_admins) == 0
+    error_message = "Sin billing_admin_members no se otorga billing.admin."
+  }
+}
+
+run "apis_de_las_etapas" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for api in [
+        "orgpolicy", "cloudresourcemanager", "logging", "cloudbilling", "cloudkms", "secretmanager",
+        "accesscontextmanager", "compute", "dns", "networkconnectivity", "servicenetworking",
+        "billingbudgets", "container", "run", "sqladmin", "redis", "file", "backupdr", "monitoring",
+      ] : contains(module.seed_project.enabled_apis, "${api}.googleapis.com")
+    ])
+    error_message = "Faltan APIs de las etapas 1 a 5 en el proyecto semilla."
+  }
+}
+
+run "administradores_de_facturacion" {
+  command = plan
+
+  variables {
+    billing_admin_members = ["group:grp-billing-admins@googlegroups.com"]
+  }
+
+  assert {
+    condition     = google_billing_account_iam_member.billing_admins["group:grp-billing-admins@googlegroups.com"].role == "roles/billing.admin"
+    error_message = "billing_admin_members debe recibir billing.admin."
+  }
+}
+
+run "rechaza_miembro_de_facturacion_invalido" {
+  command = plan
+
+  variables {
+    billing_admin_members = ["grp-billing-admins@googlegroups.com"]
+  }
+
+  expect_failures = [var.billing_admin_members]
 }
 
 run "condiciones_por_prefijo" {

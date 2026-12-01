@@ -16,6 +16,11 @@ locals {
       "roles/resourcemanager.folderAdmin",
       "roles/orgpolicy.policyAdmin",
       "roles/resourcemanager.organizationViewer",
+      "roles/resourcemanager.projectCreator",
+      "roles/logging.configWriter",
+      "roles/resourcemanager.tagAdmin",
+      # Permite modificar el IAM de la organización: es el rol más sensible.
+      "roles/resourcemanager.organizationAdmin",
     ]
     security = [
       "roles/cloudkms.admin",
@@ -74,6 +79,31 @@ resource "google_billing_account_iam_member" "projects_billing_user" {
   billing_account_id = var.billing_account
   role               = "roles/billing.user"
   member             = google_service_account.tf["projects"].member
+}
+
+# 1-org crea los proyectos comunes y los vincula a la cuenta.
+resource "google_billing_account_iam_member" "org_billing_user" {
+  billing_account_id = var.billing_account
+  role               = "roles/billing.user"
+  member             = google_service_account.tf["org"].member
+}
+
+# grp-billing-admins. Se otorga aquí, a mano: sa-tf-org no administra la cuenta.
+resource "google_billing_account_iam_member" "billing_admins" {
+  for_each = toset(var.billing_admin_members)
+
+  billing_account_id = var.billing_account
+  role               = "roles/billing.admin"
+  member             = each.value
+}
+
+# Las etapas usan el proyecto semilla como proyecto de cuota (user_project_override).
+resource "google_project_iam_member" "tf_quota" {
+  for_each = local.stages
+
+  project = module.seed_project.project_id
+  role    = "roles/serviceusage.serviceUsageConsumer"
+  member  = google_service_account.tf[each.key].member
 }
 
 # Lectura/escritura en prefijo propio; listado del bucket (requerido por el backend gcs).

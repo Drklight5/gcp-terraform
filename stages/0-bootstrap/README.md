@@ -24,8 +24,25 @@ Los bloques `import` usan `bootstrap_folder_id` (`folders/<ID>`) y `seed_project
 Los proveedores usan `user_project_override = true` con el proyecto semilla como `billing_project`: las APIs consultadas deben estar habilitadas en él antes del primer plan:
 
 ```bash
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com iam.googleapis.com --project=terraform-bnt
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com iam.googleapis.com storage.googleapis.com --project=terraform-bnt
 ```
+
+## Administradores de facturación
+
+`billing_admin_members` otorga `roles/billing.admin` sobre la cuenta de facturación a `grp-billing-admins` (`group:<correo>` o `user:<correo>`). Se declara en esta etapa porque se aplica a mano: ninguna cuenta de Terraform administra la facturación.
+
+## APIs del proyecto semilla
+
+El proyecto semilla es el proyecto de cuota de todas las etapas, así que las APIs que usan deben estar habilitadas en él (además de en el proyecto donde vive cada recurso).
+
+| Etapa | APIs (`*.googleapis.com`) |
+|---|---|
+| 0-bootstrap | `cloudbilling`, `cloudkms`, `cloudresourcemanager`, `iam`, `iamcredentials`, `serviceusage`, `storage`, `sts` |
+| 1-org | `orgpolicy`, `logging`, `cloudasset` |
+| 2-security | `accesscontextmanager`, `cloudkms`, `secretmanager`, `securitycenter` |
+| 3-networks | `compute`, `dns`, `networkconnectivity`, `networkmanagement`, `networksecurity`, `servicenetworking`, `ids` |
+| 4-projects | `billingbudgets`, `cloudbilling`, `serviceusage` |
+| 5-workloads | `container`, `gkebackup`, `run`, `vpcaccess`, `artifactregistry`, `sqladmin`, `redis`, `memorystore`, `file`, `storage`, `certificatemanager`, `networkservices`, `backupdr`, `monitoring` |
 
 ## Estado por prefijo
 
@@ -52,6 +69,13 @@ Todos se otorgan a nivel organización, salvo que se indique otra cosa.
 | `roles/resourcemanager.folderAdmin` | Crear y administrar carpetas, incluida su política IAM. |
 | `roles/orgpolicy.policyAdmin` | Definir políticas de organización (regiones permitidas, sin IP públicas, Shielded VM). |
 | `roles/resourcemanager.organizationViewer` | Leer la organización para usarla como padre de carpetas y políticas. |
+| `roles/resourcemanager.projectCreator` | Crear los proyectos comunes y de red; queda como `owner` de los que crea. |
+| `roles/billing.user` (cuenta de facturación) | Vincular esos proyectos a la cuenta de facturación. |
+| `roles/logging.configWriter` | Crear el sink de auditoría de la organización. |
+| `roles/resourcemanager.tagAdmin` | Crear las llaves y valores de las etiquetas seguras de firewall. |
+| `roles/resourcemanager.organizationAdmin` | Modificar el IAM de la organización para los grupos. |
+
+> **Riesgo:** con `organizationAdmin`, `sa-tf-org` puede otorgarse cualquier rol, y hoy cualquier workflow del repositorio puede suplantarla. Quien pueda subir una rama puede llegar a controlar la organización. Pendiente: restringir esa suplantación a la rama principal o a un entorno de GitHub.
 
 ### sa-tf-security (2-security)
 | Rol | Motivo |
@@ -81,6 +105,7 @@ Para adjuntar proyectos de servicio a la Shared VPC se requiere además `roles/c
 Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cada proyecto de servicio que crea (salida `service_accounts.workloads`), de modo que nunca tiene permisos fuera de esos proyectos.
 
 ### Comunes
+- `roles/serviceusage.serviceUsageConsumer` en el proyecto semilla: las etapas lo usan como proyecto de cuota (`user_project_override`).
 - `roles/iam.workloadIdentityUser` en cada cuenta para `principalSet://.../attribute.repository/<owner>/<repo>`: el repositorio puede suplantarla desde GitHub Actions.
 - El proveedor OIDC solo acepta tokens con `assertion.repository == "<owner>/<repo>"`.
 
@@ -111,6 +136,8 @@ Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cad
 
 | Name | Type |
 | ---- | ---- |
+| [google_billing_account_iam_member.billing_admins](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/billing_account_iam_member) | resource |
+| [google_billing_account_iam_member.org_billing_user](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/billing_account_iam_member) | resource |
 | [google_billing_account_iam_member.projects_billing_user](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/billing_account_iam_member) | resource |
 | [google_folder.bootstrap](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/folder) | resource |
 | [google_iam_workload_identity_pool.github](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/iam_workload_identity_pool) | resource |
@@ -118,6 +145,7 @@ Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cad
 | [google_kms_crypto_key_iam_member.gcs_agent](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/kms_crypto_key_iam_member) | resource |
 | [google_organization_iam_member.tf](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/organization_iam_member) | resource |
 | [google_project_iam_audit_config.seed](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_audit_config) | resource |
+| [google_project_iam_member.tf_quota](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
 | [google_service_account.tf](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/service_account) | resource |
 | [google_service_account_iam_member.github_wif](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/service_account_iam_member) | resource |
 | [google_storage_bucket_iam_member.state_read_previous](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/storage_bucket_iam_member) | resource |
@@ -129,6 +157,7 @@ Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cad
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_billing_account"></a> [billing\_account](#input\_billing\_account) | Cuenta de facturación del proyecto semilla (XXXXXX-XXXXXX-XXXXXX). | `string` | n/a | yes |
+| <a name="input_billing_admin_members"></a> [billing\_admin\_members](#input\_billing\_admin\_members) | Miembros con roles/billing.admin en la cuenta de facturación (grp-billing-admins), como group:<correo> o user:<correo>. | `list(string)` | `[]` | no |
 | <a name="input_bootstrap_folder_id"></a> [bootstrap\_folder\_id](#input\_bootstrap\_folder\_id) | ID numérico de la carpeta bootstrap existente, sin el prefijo folders/. | `string` | n/a | yes |
 | <a name="input_github_repo"></a> [github\_repo](#input\_github\_repo) | Repositorio de GitHub autorizado en Workload Identity Federation (<owner>/<repo>). | `string` | n/a | yes |
 | <a name="input_org_id"></a> [org\_id](#input\_org\_id) | ID numérico de la organización. | `string` | n/a | yes |
