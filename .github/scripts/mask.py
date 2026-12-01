@@ -1,8 +1,10 @@
-"""Enmascara la cuenta de facturación y el ID de la organización.
+"""Enmascara la cuenta de facturación, el ID de la organización y los correos.
 
 El repositorio es público: todo texto que vaya a un log o a un comentario pasa
 por aquí. Los valores exactos se leen de MASK_BILLING_ACCOUNT y MASK_ORG_ID;
-además se enmascaran por patrón.
+además se enmascaran por patrón, y también todo correo (usuarios y grupos de
+iam_groups, que aparecen en los ID de los bindings IAM). Se exceptúan los de
+cuentas de servicio (*.gserviceaccount.com), que no son personales.
 
 Uso: python mask.py [archivo ...]
 Sin argumentos filtra la entrada estándar línea por línea, para seguir en vivo
@@ -15,8 +17,11 @@ import sys
 
 BILLING = "[BILLING_ACCOUNT]"
 ORG = "[ORG_ID]"
+EMAIL = "[EMAIL]"
 
 _PATTERNS = [
+    # usuario@dominio, salvo cuentas de servicio.
+    (re.compile(r"(?<![\w.+-])[\w.+-]+@(?!(?:[\w-]+\.)*gserviceaccount\.com(?![\w-]|\.[\w-]))[\w-]+(?:\.[\w-]+)+"), EMAIL),
     # XXXXXX-XXXXXX-XXXXXX
     (re.compile(r"(?<![0-9A-Za-z])(?:[0-9A-F]{6}-){2}[0-9A-F]{6}(?![0-9A-Za-z])", re.I), BILLING),
     (re.compile(r"(billingAccounts/)(?!\[)[^/\s\"'`\\]+"), r"\1" + BILLING),

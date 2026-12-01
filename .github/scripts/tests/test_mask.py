@@ -45,6 +45,28 @@ class MaskTest(unittest.TestCase):
         text = "module.seed.google_project.this us-central1 projects/849775 uuid 123e4567-e89b-12d3-a456-426614174000"
         self.assertEqual(mask(text, ENV), text)
 
+    def test_correos_de_usuarios_y_grupos(self):
+        text = (
+            "google_organization_iam_member.groups: id=123456789012/roles/viewer/group:grp-devs@googlegroups.com "
+            "user:Ana.Perez+lab@gmail.com y luis@example.org."
+        )
+        masked = mask(text, ENV)
+        for email in ("grp-devs@googlegroups.com", "Ana.Perez+lab@gmail.com", "luis@example.org"):
+            self.assertNotIn(email, masked)
+        self.assertIn("group:[EMAIL]", masked)
+        self.assertIn("user:[EMAIL] y [EMAIL].", masked)
+
+    def test_conserva_correos_de_cuentas_de_servicio(self):
+        text = (
+            "serviceAccount:sa-tf-org@terraform-bnt.iam.gserviceaccount.com "
+            "service-111111111111@gs-project-accounts.iam.gserviceaccount.com"
+        )
+        self.assertEqual(mask(text, ENV), text)
+
+    def test_correo_con_sufijo_de_cuenta_de_servicio_falso(self):
+        masked = mask("persona@gserviceaccount.com.example.org", ENV)
+        self.assertNotIn("persona@", masked)
+
     def test_entrada_estandar_linea_por_linea(self):
         script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mask.py")
         process = subprocess.Popen(
