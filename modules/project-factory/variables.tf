@@ -35,9 +35,18 @@ variable "project_id" {
   default     = null
 
   validation {
-    condition     = var.project_id == null || can(regex("^banorte-[a-z0-9-]{1,21}[a-z0-9]$", coalesce(var.project_id, "x")))
-    error_message = "project_id debe empezar con banorte-, tener como máximo 30 caracteres y usar minúsculas, dígitos o guiones."
+    condition = var.project_id == null || can(regex(
+      var.enforce_name_prefix ? "^banorte-[a-z0-9-]{1,21}[a-z0-9]$" : "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+      coalesce(var.project_id, "x")
+    ))
+    error_message = "project_id debe tener 6-30 caracteres (minúsculas, dígitos o guiones) y empezar con banorte- si enforce_name_prefix es true."
   }
+}
+
+variable "enforce_name_prefix" {
+  description = "Exige el prefijo banorte- en project_id. false solo para proyectos existentes."
+  type        = bool
+  default     = true
 }
 
 variable "project_name" {

@@ -2,14 +2,14 @@
 
 Crea la base sobre la que corren las demás etapas:
 
-- Carpeta `bootstrap` y proyecto semilla `banorte-bootstrap-seed` (módulo `project-factory`): ya existen y se importan.
+- Carpeta `bootstrap` y proyecto semilla `terraform-bnt` (nombre visible `banorte-bootstrap-seed`; módulo `project-factory`): ya existen y se importan.
 - Llave KMS `banorte-bootstrap-seed-tfstate` y bucket de estado `banorte-bootstrap-seed-tfstate` con CMEK (módulos `kms` y `storage`).
 - Cinco cuentas de servicio de Terraform, una por etapa, con roles mínimos y acceso al bucket por prefijo.
 - Workload Identity Federation para GitHub Actions, restringida a `var.github_repo`.
 
 ## Ejecución
 
-Se necesita una identidad con permisos de administración de la organización y de la cuenta de facturación (`roles/resourcemanager.organizationAdmin`, `roles/billing.admin`, `roles/iam.workloadIdentityPoolAdmin`).
+Se necesita una identidad con permisos de administración de la organización y de la cuenta de facturación (`roles/resourcemanager.organizationAdmin`, `roles/billing.admin`, `roles/iam.workloadIdentityPoolAdmin`) y de `roles/owner` en el proyecto semilla (o roles equivalentes).
 
 ```bash
 cp terraform.tfvars.example terraform.tfvars   # completar
@@ -21,7 +21,11 @@ La primera ejecución usa backend local. Tras crear el bucket, descomentar el bl
 
 Los bloques `import` usan `bootstrap_folder_id` (`folders/<ID>`) y `seed_project_id`. Revisar en el plan los cambios sobre ambos recursos antes de aplicar.
 
-Los proveedores usan `user_project_override = true` con el proyecto semilla como `billing_project`: las APIs consultadas deben estar habilitadas en él antes del primer plan.
+Los proveedores usan `user_project_override = true` con el proyecto semilla como `billing_project`: las APIs consultadas deben estar habilitadas en él antes del primer plan:
+
+```bash
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com iam.googleapis.com --project=terraform-bnt
+```
 
 ## Estado por prefijo
 
@@ -129,7 +133,8 @@ Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cad
 | <a name="input_github_repo"></a> [github\_repo](#input\_github\_repo) | Repositorio de GitHub autorizado en Workload Identity Federation (<owner>/<repo>). | `string` | n/a | yes |
 | <a name="input_org_id"></a> [org\_id](#input\_org\_id) | ID numérico de la organización. | `string` | n/a | yes |
 | <a name="input_region"></a> [region](#input\_region) | Región de la llave KMS y del bucket de estado: us-central1 (primaria) o us-east4 (DR). | `string` | `"us-central1"` | no |
-| <a name="input_seed_project_id"></a> [seed\_project\_id](#input\_seed\_project\_id) | ID del proyecto semilla existente. | `string` | `"banorte-bootstrap-seed"` | no |
+| <a name="input_seed_project_id"></a> [seed\_project\_id](#input\_seed\_project\_id) | ID del proyecto semilla existente. | `string` | `"terraform-bnt"` | no |
+| <a name="input_seed_project_name"></a> [seed\_project\_name](#input\_seed\_project\_name) | Nombre visible del proyecto semilla. | `string` | `"banorte-bootstrap-seed"` | no |
 
 ## Outputs
 

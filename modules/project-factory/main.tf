@@ -13,6 +13,7 @@ locals {
 }
 
 resource "google_project" "this" {
+  #checkov:skip=CKV2_GCP_5:La auditoría la declara cada etapa que usa el módulo.
   project_id          = local.project_id
   name                = coalesce(var.project_name, local.project_id)
   folder_id           = trimprefix(var.folder_id, "folders/")
