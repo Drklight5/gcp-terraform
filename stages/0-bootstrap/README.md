@@ -17,7 +17,7 @@ terraform init
 terraform plan
 ```
 
-La primera ejecución usa backend local. Tras crear el bucket, descomentar el bloque `gcs` de `backend.tf` y ejecutar `terraform init -migrate-state`.
+El estado se guarda en el bucket (`backend.tf`). Sin bucket, en la primera ejecución: comentar el bloque `gcs`, aplicar, descomentarlo y ejecutar `terraform init -migrate-state`.
 
 Los bloques `import` usan `bootstrap_folder_id` (`folders/<ID>`) y `seed_project_id`. Revisar en el plan los cambios sobre ambos recursos antes de aplicar.
 
