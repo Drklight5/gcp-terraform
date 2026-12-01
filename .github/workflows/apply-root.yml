@@ -81,6 +81,8 @@ jobs:
           TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
           TF_VAR_seed_project_id: ${{ vars.GCP_SEED_PROJECT }}
           TF_VAR_state_bucket: ${{ vars.STATE_BUCKET }}
+          # JSON de iam_groups (1-org). Sin el secreto, 1-org falla sin cambiar nada.
+          TF_VAR_iam_groups: ${{ secrets.GCP_IAM_GROUPS }}
         run: |
           if [ -n "$TARGET_ENVIRONMENT" ]; then export TF_VAR_environment="$TARGET_ENVIRONMENT"; fi
           masked() { "$@" 2>&1 | python3 -u .github/scripts/mask.py; }

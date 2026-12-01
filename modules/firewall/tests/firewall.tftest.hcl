@@ -146,3 +146,16 @@ run "rechaza_nombre_de_valor_invalido" {
 
   expect_failures = [var.tag_values]
 }
+
+run "entorno_common" {
+  command = plan
+
+  variables {
+    environment = "common"
+  }
+
+  assert {
+    condition     = google_tags_tag_key.this.short_name == "banorte-common-net-fw"
+    error_message = "El entorno common debe componer banorte-common-<dominio>-fw."
+  }
+}

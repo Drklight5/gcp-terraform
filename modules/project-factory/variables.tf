@@ -1,10 +1,10 @@
 variable "environment" {
-  description = "Entorno: dev, qa, prod o bootstrap (etapa 0)."
+  description = "Entorno: dev, qa, prod, common (recursos compartidos) o bootstrap (etapa 0)."
   type        = string
 
   validation {
-    condition     = contains(["dev", "qa", "prod", "bootstrap"], var.environment)
-    error_message = "environment debe ser dev, qa, prod o bootstrap."
+    condition     = contains(["dev", "qa", "prod", "common", "bootstrap"], var.environment)
+    error_message = "environment debe ser dev, qa, prod, common o bootstrap."
   }
 }
 

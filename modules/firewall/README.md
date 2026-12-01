@@ -55,7 +55,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_domain"></a> [domain](#input\_domain) | Dominio funcional usado en los nombres (banorte-<entorno>-<dominio>-<recurso>). | `string` | n/a | yes |
-| <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod o bootstrap (etapa 0). | `string` | n/a | yes |
+| <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod, common (recursos compartidos) o bootstrap (etapa 0). | `string` | n/a | yes |
 | <a name="input_network"></a> [network](#input\_network) | Red VPC a la que se limita la etiqueta (<proyecto>/<vpc>). null la habilita para todas las VPC de la organización. No se puede cambiar después. | `string` | `null` | no |
 | <a name="input_parent"></a> [parent](#input\_parent) | Recurso padre de la llave de etiqueta: organizations/<número> o projects/<id o número>. | `string` | n/a | yes |
 | <a name="input_tag_values"></a> [tag\_values](#input\_tag\_values) | Valores de la etiqueta: nombre corto => descripción. | `map(string)` | <pre>{<br/>  "admin": "Hosts de administración.",<br/>  "app": "Servidores de aplicación.",<br/>  "db": "Bases de datos.",<br/>  "web": "Servidores web."<br/>}</pre> | no |

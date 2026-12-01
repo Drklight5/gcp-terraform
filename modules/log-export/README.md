@@ -66,7 +66,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_domain"></a> [domain](#input\_domain) | Dominio funcional usado en los nombres (banorte-<entorno>-<dominio>-<recurso>). | `string` | n/a | yes |
-| <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod o bootstrap (etapa 0). | `string` | n/a | yes |
+| <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod, common (recursos compartidos) o bootstrap (etapa 0). | `string` | n/a | yes |
 | <a name="input_filter"></a> [filter](#input\_filter) | Filtro del sink. Por defecto exporta todos los logs de auditoría (Cloud Audit Logs). | `string` | `"logName:\"cloudaudit.googleapis.com\""` | no |
 | <a name="input_kms_key_id"></a> [kms\_key\_id](#input\_kms\_key\_id) | Llave CMEK del bucket de logs (projects/<p>/locations/<l>/keyRings/<kr>/cryptoKeys/<k>), en la misma región. null usa el cifrado de Google. | `string` | `null` | no |
 | <a name="input_location"></a> [location](#input\_location) | Región del bucket de logs: us-central1 (primaria) o us-east4 (DR). No se puede cambiar después de crearlo. | `string` | `"us-central1"` | no |

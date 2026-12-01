@@ -1,13 +1,40 @@
-# Copiar a terraform.tfvars y completar. No incluir secretos: se leen de Secret Manager.
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore:
+# no subir correos ni IDs reales. Sin secretos: se leen de Secret Manager.
 org_id          = "000000000000"
 billing_account = "000000-000000-000000"
-environment     = "dev"            # dev | qa | prod
-primary_region  = "us-central1"
-dr_region       = "us-east4"
+state_bucket    = "banorte-bootstrap-seed-tfstate" # salida tfstate_bucket de 0-bootstrap
+primary_region  = "us-central1"                    # us-central1 | us-east4
+
 labels = {
-  env        = "dev"
-  app        = "landing-zone"
-  owner      = "equipo-plataforma"
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
   cost_center = "0000"
-  managed_by = "terraform"
+}
+
+# Proyectos: "single" (un solo proyecto, laboratorio) o "full" (siete proyectos).
+# La cuenta de facturación limita los proyectos vinculados.
+project_layout = "single"
+
+# Opcional: sufijo (máx. 6) si algún ID banorte-* ya está tomado.
+# project_id_suffix = "a1b2"
+
+# Bucket de logs de auditoría. locked = true es IRREVERSIBLE.
+log_retention_days = 30
+log_bucket_locked  = false
+
+# Políticas nuevas de organización; false omite una (laboratorio).
+# org_policies = { public_access_prevention = false }
+
+# Requiere miembros reconocibles; incluye a quien ejecuta Terraform.
+enable_domain_restriction = false
+# domain_restriction_members = ["user:admin@example.com"]
+
+# Cada grupo: email (Grupo de Google) o users (lista de correos si IAM no acepta el grupo).
+iam_groups = {
+  "grp-org-admins"      = { email = "grp-org-admins@googlegroups.com" }
+  "grp-network-admins"  = { email = "grp-network-admins@googlegroups.com" }
+  "grp-security-admins" = { email = "grp-security-admins@googlegroups.com" }
+  "grp-devs"            = { email = "grp-devs@googlegroups.com" }
+  "grp-auditores"       = { email = "grp-auditores@googlegroups.com" }
+  "grp-billing-admins"  = { users = ["persona@example.com"] }
 }

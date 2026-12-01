@@ -53,11 +53,13 @@ Configuración del repositorio en GitHub:
 | Tipo | Nombre |
 |---|---|
 | Variables | `WIF_PROVIDER`, `STATE_BUCKET`, `GCP_SEED_PROJECT`, `SA_TF_ORG`, `SA_TF_SECURITY`, `SA_TF_NETWORKS`, `SA_TF_PROJECTS`, `SA_TF_WORKLOAD` |
-| Secretos | `GCP_ORG_ID`, `GCP_BILLING_ACCOUNT`, `INFRACOST_API_KEY` |
+| Secretos | `GCP_ORG_ID`, `GCP_BILLING_ACCOUNT`, `INFRACOST_API_KEY`, `GCP_IAM_GROUPS` |
 
-Los `*.tfvars` no se versionan: en CI solo llegan `org_id`, `billing_account`, `seed_project_id`, `state_bucket` y `environment` (en las raíces `envs/`) como `TF_VAR_*`. Las demás variables necesitan un valor por defecto.
+Los `*.tfvars` no se versionan: en CI solo llegan `org_id`, `billing_account`, `seed_project_id`, `state_bucket`, `iam_groups` y `environment` (en las raíces `envs/`) como `TF_VAR_*`. Las demás variables necesitan un valor por defecto.
 
-El repositorio es público: la cuenta de facturación y el ID de la organización se enmascaran en logs y comentario, y no se publica el plan como artefacto.
+`GCP_IAM_GROUPS` es el JSON de la variable `iam_groups` de `1-org` (correos de los seis grupos, ver `stages/1-org/README.md`), por ejemplo `{"grp-org-admins":{"email":"..."}, ... ,"grp-billing-admins":{"users":["..."]}}`. Sin él, `1-org` falla en el plan sin cambiar nada.
+
+El repositorio es público: la cuenta de facturación, el ID de la organización y los correos (salvo los de cuentas de servicio) se enmascaran en logs y comentario, y no se publica el plan como artefacto.
 
 ## Estructura
 
