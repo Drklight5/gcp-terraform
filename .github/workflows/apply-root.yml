@@ -1,0 +1,99 @@
+name: apply-root
+
+# Plan y apply de una raíz de Terraform en un solo job: se aplica el mismo
+# archivo de plan que se acaba de generar. Lo llama apply.yml.
+# El repositorio es público: la salida se enmascara y el plan nunca se sube
+# como artefacto.
+on:
+  workflow_call:
+    inputs:
+      root:
+        description: Raíz a aplicar; es el prefijo de su estado (p. ej. 3-networks/dev).
+        required: true
+        type: string
+      dir:
+        description: Carpeta de la raíz.
+        required: true
+        type: string
+      sa_var:
+        description: Variable del repositorio con la cuenta de servicio de la etapa.
+        required: true
+        type: string
+      github_environment:
+        description: Entorno de GitHub (org, dev, qa o prod).
+        required: true
+        type: string
+      tf_environment:
+        description: Valor de var.environment; vacío en las raíces sin entorno.
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.github_environment }}
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    # Por raíz y no por entorno de GitHub: el hub se aplica desde varios.
+    concurrency:
+      group: apply-${{ inputs.root }}
+      cancel-in-progress: false # Interrumpir un apply deja recursos a medias.
+      queue: max
+    env:
+      TF_IN_AUTOMATION: "true"
+      MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+      MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sin backend, el estado quedaría en el runner y se perdería tras el apply.
+      - name: Exigir backend gcs
+        env:
+          TARGET_DIR: ${{ inputs.dir }}
+        run: python3 .github/scripts/check_backend.py "$TARGET_DIR"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.16.0"
+          terraform_wrapper: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars[inputs.sa_var] }}
+
+      - name: terraform init y plan
+        shell: bash # Con pipefail: el fallo de Terraform no lo oculta el filtro.
+        env:
+          TARGET_DIR: ${{ inputs.dir }}
+          STATE_PREFIX: ${{ inputs.root }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          TARGET_ENVIRONMENT: ${{ inputs.tf_environment }}
+          # Terraform ignora los TF_VAR_ de variables que la raíz no declara.
+          TF_VAR_org_id: ${{ secrets.GCP_ORG_ID }}
+          TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
+          TF_VAR_seed_project_id: ${{ vars.GCP_SEED_PROJECT }}
+          TF_VAR_state_bucket: ${{ vars.STATE_BUCKET }}
+        run: |
+          if [ -n "$TARGET_ENVIRONMENT" ]; then export TF_VAR_environment="$TARGET_ENVIRONMENT"; fi
+          masked() { "$@" 2>&1 | python3 -u .github/scripts/mask.py; }
+
+          masked terraform -chdir="$TARGET_DIR" init -input=false -no-color \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$STATE_PREFIX"
+          masked terraform -chdir="$TARGET_DIR" plan -input=false -no-color \
+            -lock-timeout=5m -out="$RUNNER_TEMP/tfplan"
+
+      - name: terraform apply del plan guardado
+        shell: bash
+        env:
+          TARGET_DIR: ${{ inputs.dir }}
+        run: |
+          terraform -chdir="$TARGET_DIR" apply -input=false -no-color -lock-timeout=5m "$RUNNER_TEMP/tfplan" 2>&1 |
+            python3 -u .github/scripts/mask.py

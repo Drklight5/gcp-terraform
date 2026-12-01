@@ -4,7 +4,9 @@ El repositorio es público: todo texto que vaya a un log o a un comentario pasa
 por aquí. Los valores exactos se leen de MASK_BILLING_ACCOUNT y MASK_ORG_ID;
 además se enmascaran por patrón.
 
-Uso: python mask.py [archivo ...]   (sin argumentos lee la entrada estándar)
+Uso: python mask.py [archivo ...]
+Sin argumentos filtra la entrada estándar línea por línea, para seguir en vivo
+la salida de un comando: comando 2>&1 | python3 -u mask.py
 """
 
 import os
@@ -50,7 +52,9 @@ def main(paths):
     sys.stdout.reconfigure(encoding="utf-8")
     if not paths:
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
-        sys.stdout.write(mask(sys.stdin.read()))
+        for line in sys.stdin:
+            sys.stdout.write(mask(line))
+            sys.stdout.flush()
         return
     for path in paths:
         try:

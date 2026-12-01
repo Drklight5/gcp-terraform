@@ -114,6 +114,9 @@ jobs:
             return "$rc"
           }
 
+          # Sin backend gcs el plan partiría de un estado vacío. Si falla, el
+          # error queda en init.log y llega al comentario.
+          run_masked init python3 .github/scripts/check_backend.py "$TARGET_DIR"
           run_masked init terraform -chdir="$TARGET_DIR" init -input=false -no-color \
             -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$STATE_PREFIX"
           run_masked plan terraform -chdir="$TARGET_DIR" plan -input=false -no-color \
