@@ -169,3 +169,24 @@ run "rechaza_sin_id_ni_sufijo" {
 
   expect_failures = [google_project.this]
 }
+
+run "entorno_common" {
+  command = plan
+
+  variables {
+    environment = "common"
+    domain      = "net"
+    name_suffix = "hub"
+    labels = {
+      env         = "common"
+      app         = "landing-zone"
+      owner       = "equipo-plataforma"
+      cost_center = "0000"
+    }
+  }
+
+  assert {
+    condition     = google_project.this.project_id == "banorte-common-net-hub" && google_project.this.labels["env"] == "common"
+    error_message = "El entorno common debe componer banorte-common-<dominio>-<sufijo>."
+  }
+}

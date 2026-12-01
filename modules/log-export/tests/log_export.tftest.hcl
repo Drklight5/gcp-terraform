@@ -196,3 +196,16 @@ run "rechaza_kms_invalida" {
 
   expect_failures = [var.kms_key_id]
 }
+
+run "entorno_common" {
+  command = plan
+
+  variables {
+    environment = "common"
+  }
+
+  assert {
+    condition     = google_logging_organization_sink.this.name == "banorte-common-log-audit-sink" && google_logging_project_bucket_config.this.bucket_id == "banorte-common-log-audit-logs"
+    error_message = "El entorno common debe componer los nombres banorte-common-<dominio>-..."
+  }
+}
