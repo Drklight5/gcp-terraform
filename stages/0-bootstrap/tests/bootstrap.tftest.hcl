@@ -216,3 +216,25 @@ run "rechaza_region_no_permitida" {
 
   expect_failures = [var.region]
 }
+
+run "roles_de_sa_tf_networks" {
+  command = plan
+
+  assert {
+    condition = toset([for k, b in google_organization_iam_member.tf : b.role if startswith(k, "networks/")]) == toset([
+      "roles/compute.instanceAdmin.v1",
+      "roles/compute.networkAdmin",
+      "roles/compute.orgFirewallPolicyAdmin",
+      "roles/compute.orgSecurityResourceAdmin",
+      "roles/compute.packetMirroringAdmin",
+      "roles/compute.securityAdmin",
+      "roles/compute.xpnAdmin",
+      "roles/dns.admin",
+      "roles/ids.admin",
+      "roles/networkconnectivity.hubAdmin",
+      "roles/networkconnectivity.spokeAdmin",
+      "roles/networkmanagement.admin",
+    ])
+    error_message = "Los roles de sa-tf-networks en la organización no coinciden."
+  }
+}

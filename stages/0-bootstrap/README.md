@@ -89,9 +89,18 @@ Los dos primeros pueden acotarse a la carpeta o proyecto de seguridad cuando `1-
 ### sa-tf-networks (3-networks)
 | Rol | Motivo |
 |---|---|
+| `roles/compute.instanceAdmin.v1` | Crear la VM del on-premises simulado (sin cuenta de servicio adjunta). |
 | `roles/compute.networkAdmin` | VPC, subredes, rutas, Cloud Router, VPN e Interconnect. |
+| `roles/compute.orgFirewallPolicyAdmin` | Crear la política jerárquica de firewall y asociarla a la organización. |
+| `roles/compute.orgSecurityResourceAdmin` | Asociar la política jerárquica a recursos de la organización. |
+| `roles/compute.packetMirroringAdmin` | Configurar el espejado de paquetes para Cloud IDS. |
 | `roles/compute.securityAdmin` | Reglas de firewall y políticas SSL (no incluidas en `networkAdmin`). |
 | `roles/compute.xpnAdmin` | Habilitar proyectos host de Shared VPC; solo se otorga en organización o carpeta. |
+| `roles/dns.admin` | Zonas privadas, de reenvío y de peering de Cloud DNS. |
+| `roles/ids.admin` | Punto de inspección de Cloud IDS (solo en prod). |
+| `roles/networkconnectivity.hubAdmin` | Crear el hub de NCC con topología STAR. |
+| `roles/networkconnectivity.spokeAdmin` | Crear los radios NCC (VPC y VPN) del hub. |
+| `roles/networkmanagement.admin` | Ejecutar pruebas de conectividad entre recursos. |
 
 ### sa-tf-projects (4-projects)
 | Rol | Motivo |

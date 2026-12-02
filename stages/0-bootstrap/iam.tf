@@ -28,9 +28,18 @@ locals {
       "roles/accesscontextmanager.policyAdmin",
     ]
     networks = [
+      "roles/compute.instanceAdmin.v1",
       "roles/compute.networkAdmin",
+      "roles/compute.orgFirewallPolicyAdmin",
+      "roles/compute.orgSecurityResourceAdmin",
+      "roles/compute.packetMirroringAdmin",
       "roles/compute.securityAdmin",
       "roles/compute.xpnAdmin",
+      "roles/dns.admin",
+      "roles/ids.admin",
+      "roles/networkconnectivity.hubAdmin",
+      "roles/networkconnectivity.spokeAdmin",
+      "roles/networkmanagement.admin",
     ]
     projects = [
       "roles/resourcemanager.projectCreator",
