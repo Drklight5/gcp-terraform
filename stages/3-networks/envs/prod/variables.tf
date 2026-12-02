@@ -96,14 +96,14 @@ variable "enable_cloud_ids" {
 variable "enable_test_vm" {
   type        = bool
   description = "Crea una VM de prueba sin IP pública ni cuenta de servicio, con la etiqueta segura admin, para probar el DNS y el ping entrando por IAP. Por defecto false."
-  default     = false
+  default     = true
   nullable    = false
 }
 
 variable "enable_onprem_test" {
   type        = bool
   description = "Crea la prueba de conectividad de prod hacia la VM de onprem-sim (debe ser alcanzable). Actívala cuando onprem-sim y la VPN estén aplicados."
-  default     = false
+  default     = true
   nullable    = false
 }
 
