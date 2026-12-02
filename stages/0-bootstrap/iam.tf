@@ -44,6 +44,8 @@ locals {
     ]
     projects = [
       "roles/resourcemanager.projectCreator",
+      # Adjuntar proyectos de servicio a la Shared VPC (se pide en la organización).
+      "roles/compute.xpnAdmin",
     ]
     # Editor se otorga en 4-projects, solo en proyectos de servicio.
     workloads = []
@@ -114,6 +116,13 @@ resource "google_project_iam_member" "tf_quota" {
   project = module.seed_project.project_id
   role    = "roles/serviceusage.serviceUsageConsumer"
   member  = google_service_account.tf[each.key].member
+}
+
+# Presupuesto del proyecto de servicio (enable_budget de project-factory).
+resource "google_billing_account_iam_member" "projects_costs_manager" {
+  billing_account_id = var.billing_account
+  role               = "roles/billing.costsManager"
+  member             = google_service_account.tf["projects"].member
 }
 
 # Lectura/escritura en prefijo propio; listado del bucket (requerido por el backend gcs).

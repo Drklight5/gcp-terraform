@@ -239,3 +239,24 @@ run "roles_de_sa_tf_networks" {
     error_message = "Los roles de sa-tf-networks en la organización no coinciden."
   }
 }
+
+run "roles_de_sa_tf_projects" {
+  command = plan
+
+  assert {
+    condition = toset([for k, b in google_organization_iam_member.tf : b.role if startswith(k, "projects/")]) == toset([
+      "roles/resourcemanager.projectCreator",
+      "roles/compute.xpnAdmin",
+    ])
+    error_message = "Los roles de sa-tf-projects en la organización no coinciden."
+  }
+}
+
+run "costs_manager_de_sa_tf_projects" {
+  command = plan
+
+  assert {
+    condition     = google_billing_account_iam_member.projects_costs_manager.role == "roles/billing.costsManager"
+    error_message = "sa-tf-projects requiere billing.costsManager para el presupuesto."
+  }
+}
