@@ -23,7 +23,7 @@ Dos key rings en el proyecto de seguridad, uno por región (`banorte-common-sec-
 - Los agentes de servicio de Cloud SQL, Storage, Filestore, Compute y GKE viven en los proyectos que usan las llaves, que aún no existen. Se les da permiso con `key_members` (por servicio, en las dos regiones) cuando existan.
 
 ### Secretos (`secrets.tf`)
-Módulo `secrets`: `db-password`, `api-key`, `jwt-signing-key` y `tls-private-key` (`banorte-common-sec-<nombre>`), replicados en las dos regiones con CMEK. **Sin versiones**: los valores se cargan fuera de Terraform. Se cambian con la variable `secrets`.
+Módulo `secrets`: `db-password`, `api-key`, `jwt-signing-key`, `tls-private-key` y `vpn-shared-secret` (`banorte-common-sec-<nombre>`), replicados en las dos regiones con CMEK. **Sin versiones**: los valores se cargan fuera de Terraform. Se cambian con la variable `secrets`.
 
 Se crea el agente de servicio de Secret Manager (`google_project_service_identity`, proveedor beta) y se le da permiso sobre las llaves `secrets` de las dos regiones, antes de crear los secretos. Entre ambos pasos hay una espera de 90 s (`time_sleep`, proveedor `hashicorp/time`): IAM tarda en ver el agente recién creado y el primer apply falló con `Service account ... does not exist`.
 
@@ -36,6 +36,16 @@ Se crea el agente de servicio de Secret Manager (`google_project_service_identit
 
 ### Respaldos (`backup.tf`)
 Bóveda de Backup and DR `banorte-common-bkp-vault` en el proyecto de respaldos, con retención mínima de 7 días (`backup_retention_days`) y `deletion_policy = PREVENT`. Sin CMEK: el agente de la bóveda se crea con ella.
+
+### Clave compartida de la VPN
+
+`vpn-shared-secret` es la clave compartida del túnel VPN hacia el datacenter. La etapa 3 la lee de Secret Manager: aquí solo se crea el contenedor y se da `secretAccessor` a `sa-tf-networks` (se omite con `create_vpn_secret = false`). El valor se carga **a mano**, después de aplicar esta etapa y antes de la etapa 3:
+
+```bash
+openssl rand -base64 32 | gcloud secrets versions add banorte-common-sec-vpn-shared-secret --project=<proyecto-de-seguridad> --data-file=-
+```
+
+La clave debe coincidir con la que configure el dispositivo del datacenter. Para que no quede en el estado de la etapa 3, el proveedor 8.x ofrece el recurso efímero `google_secret_manager_secret_version` y el atributo de solo escritura `shared_secret_wo` de `google_compute_vpn_tunnel`.
 
 ## Permisos de `sa-tf-security`
 
@@ -109,6 +119,7 @@ Se aplica desde el CI como `sa-tf-security`.
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_backup_deletion_policy"></a> [backup\_deletion\_policy](#input\_backup\_deletion\_policy) | Qué hace Terraform al destruir la bóveda: PREVENT, DELETE o ABANDON. | `string` | `"PREVENT"` | no |
 | <a name="input_backup_retention_days"></a> [backup\_retention\_days](#input\_backup\_retention\_days) | Retención mínima de cada respaldo de la bóveda, en días. | `number` | `7` | no |
+| <a name="input_create_vpn_secret"></a> [create\_vpn\_secret](#input\_create\_vpn\_secret) | Crea el secreto vpn-shared-secret (clave compartida de la VPN hacia el datacenter) y da acceso de lectura a sa-tf-networks. Solo el contenedor: el valor se carga fuera de Terraform. | `bool` | `true` | no |
 | <a name="input_enforce_perimeter"></a> [enforce\_perimeter](#input\_enforce\_perimeter) | false: el perímetro queda en dry run y solo registra violaciones. true: lo aplica. Revisa antes los logs del dry run. | `bool` | `false` | no |
 | <a name="input_extra_ingress_policies"></a> [extra\_ingress\_policies](#input\_extra\_ingress\_policies) | Reglas de entrada adicionales del perímetro de prod (mismo formato que ingress\_policies del módulo vpc-sc). Las de las cuentas de Terraform ya se incluyen. | <pre>list(object({<br/>    title = optional(string)<br/>    from = object({<br/>      identity_type = optional(string)<br/>      identities    = optional(list(string), [])<br/>      sources = optional(list(object({<br/>        access_level = optional(string)<br/>        resource     = optional(string)<br/>      })), [])<br/>    })<br/>    to = object({<br/>      resources = optional(list(string), [])<br/>      operations = optional(list(object({<br/>        service_name = string<br/>        method_selectors = optional(list(object({<br/>          method     = optional(string)<br/>          permission = optional(string)<br/>        })), [])<br/>      })), [])<br/>    })<br/>  }))</pre> | `[]` | no |
 | <a name="input_key_members"></a> [key\_members](#input\_key\_members) | Cuentas que pueden cifrar y descifrar con una llave (en las dos regiones), por servicio: sql, storage, filestore, pd, gke o secrets. Agentes de servicio como serviceAccount:service-<número>@gcp-sa-cloud-sql.iam.gserviceaccount.com; se agregan cuando existen los proyectos que los usan. | `map(list(string))` | `{}` | no |

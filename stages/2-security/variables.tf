@@ -104,6 +104,13 @@ variable "secrets" {
   nullable = false
 }
 
+variable "create_vpn_secret" {
+  description = "Crea el secreto vpn-shared-secret (clave compartida de la VPN hacia el datacenter) y da acceso de lectura a sa-tf-networks. Solo el contenedor: el valor se carga fuera de Terraform."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 variable "secrets_deletion_protection" {
   description = "Impide borrar los secretos con Terraform."
   type        = bool
