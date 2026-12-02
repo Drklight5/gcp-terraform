@@ -169,9 +169,68 @@ jobs:
       github_environment: ${{ needs.detect.outputs.environment }}
       tf_environment: ${{ needs.detect.outputs.environment }}
 
+  # Lee el resultado de las pruebas de conectividad de prod (las crea envs/prod) y
+  # falla si alguna no coincide con expected_result. 4-projects espera este job.
+  connectivity:
+    name: 3-networks/connectivity
+    needs: [detect, networks]
+    if: ${{ !failure() && !cancelled() && needs.networks.result == 'success' && needs.detect.outputs.environment == 'prod' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    env:
+      TF_IN_AUTOMATION: "true"
+      TARGET_DIR: stages/3-networks/envs/prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.16.0"
+          terraform_wrapper: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_TF_NETWORKS }}
+
+      - name: Comprobar resultados
+        env:
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+        run: |
+          set -euo pipefail
+          terraform -chdir="$TARGET_DIR" init -input=false -no-color \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=3-networks/prod" >/dev/null
+          out=$(terraform -chdir="$TARGET_DIR" output -json)
+          project=$(jq -r '.host_project_id.value' <<<"$out")
+          echo "::add-mask::$project"
+
+          {
+            echo "### Pruebas de conectividad (prod)"
+            echo
+            echo "| Prueba | Esperado | Resultado | |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          fail=0
+          while IFS=$'\t' read -r key name expected; do
+            # rerun espera el análisis; sin él, una prueba recién creada no tiene resultado.
+            gcloud network-management connectivity-tests rerun "$name" --project "$project" --quiet </dev/null >/dev/null
+            actual=$(gcloud network-management connectivity-tests describe "$name" --project "$project" \
+              --format='value(reachabilityDetails.result)' </dev/null)
+            actual=${actual:-SIN_RESULTADO}
+            if [ "$actual" = "$expected" ]; then mark="✅"; else mark="❌"; fail=1; fi
+            echo "| $key | $expected | $actual | $mark |" >> "$GITHUB_STEP_SUMMARY"
+            [ "$actual" = "$expected" ] || echo "::error::La prueba $key dio $actual y se esperaba $expected."
+          done < <(jq -r '.connectivity_tests.value | to_entries[] | [.key, .value.name, .value.expected_result] | @tsv' <<<"$out")
+          exit "$fail"
+
   projects:
     name: 4-projects
-    needs: [detect, org, security, hub, onprem-sim, networks]
+    needs: [detect, org, security, hub, onprem-sim, networks, connectivity]
     if: >-
       ${{ !failure() && !cancelled() &&
       contains(fromJSON(needs.detect.outputs.selected || '[]'), format('4-projects/{0}', needs.detect.outputs.environment)) }}
