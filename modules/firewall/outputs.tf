@@ -17,3 +17,13 @@ output "tag_value_namespaced_names" {
   description = "Nombres con espacio de nombres de los valores (<padre>/<llave>/<valor>), por nombre corto."
   value       = { for name, v in google_tags_tag_value.this : name => v.namespaced_name }
 }
+
+output "hierarchical_policy_id" {
+  description = "ID de la política jerárquica (organizations/<número>/firewallPolicies/<id>); null si enable_hierarchical_policy = false."
+  value       = one(google_compute_firewall_policy.hierarchical[*].id)
+}
+
+output "network_policy_id" {
+  description = "ID de la política de red de la VPC; null si enable_network_policy = false."
+  value       = one(google_compute_network_firewall_policy.this[*].id)
+}

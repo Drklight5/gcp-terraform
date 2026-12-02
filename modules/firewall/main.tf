@@ -21,7 +21,3 @@ resource "google_tags_tag_value" "this" {
   short_name  = each.key
   description = each.value
 }
-
-# TODO (fase 4): políticas de firewall (jerárquicas y de red) que usen estos
-# valores como source_secure_tags y target_secure_tags. Las reglas VPC clásicas
-# (google_compute_firewall) no admiten etiquetas seguras.
