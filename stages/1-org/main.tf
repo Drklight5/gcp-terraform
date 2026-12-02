@@ -36,6 +36,9 @@ locals {
     "servicenetworking.googleapis.com",
   ])
 
+  # GKE en Shared VPC exige container.googleapis.com también en el proyecto host.
+  host_apis = concat(local.spoke_apis, ["container.googleapis.com"])
+
   # Disposición completa (7 proyectos). ID: banorte-<env>-<slug>; los tres net-spoke
   # los usa la etapa 3.
   full_projects = {
@@ -84,26 +87,27 @@ locals {
       domain = "net"
       slug   = "net-spoke"
       folder = "dev"
-      apis   = local.spoke_apis
+      apis   = local.host_apis
     }
     qa_net_spoke = {
       env    = "qa"
       domain = "net"
       slug   = "net-spoke"
       folder = "qa"
-      apis   = local.spoke_apis
+      apis   = local.host_apis
     }
     prod_net_spoke = {
       env    = "prod"
       domain = "net"
       slug   = "net-spoke"
       folder = "prod"
-      apis   = local.spoke_apis
+      apis   = local.host_apis
     }
   }
 
   # Laboratorio: un solo proyecto con las APIs de todos (la cuenta de facturación
-  # limita los proyectos vinculados). Sin aislamiento entre entornos ni Shared VPC.
+  # limita los proyectos vinculados). Sin aislamiento entre entornos; es el host de
+  # Shared VPC y el proyecto de servicio lo crea 4-projects.
   single_project = {
     common_lab = {
       env    = "common"
@@ -120,4 +124,7 @@ locals {
   project_key = {
     for k in keys(local.full_projects) : k => var.project_layout == "single" ? "common_lab" : k
   }
+
+  # Proyectos host de Shared VPC: banorte-common-lab (single) o los tres net-spoke (full).
+  host_project_keys = toset([for k in ["dev_net_spoke", "qa_net_spoke", "prod_net_spoke"] : local.project_key[k]])
 }

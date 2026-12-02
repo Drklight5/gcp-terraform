@@ -42,3 +42,8 @@ output "project_layout" {
   description = "Disposición de proyectos aplicada: single o full."
   value       = var.project_layout
 }
+
+output "shared_vpc_host_project_ids" {
+  description = "Proyecto host de Shared VPC de cada entorno (dev, qa, prod). Con project_layout = single los tres son banorte-common-lab."
+  value       = { for e in ["dev", "qa", "prod"] : e => module.projects[local.project_key["${e}_net_spoke"]].project_id }
+}
