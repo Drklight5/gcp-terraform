@@ -7,12 +7,22 @@ resource "google_project_service_identity" "secretmanager" {
   service = "secretmanager.googleapis.com"
 }
 
+# IAM aún no ve la cuenta justo después de crear el agente: el primer apply
+# falló con "Service account service-...@gcp-sa-secretmanager... does not exist".
+resource "time_sleep" "secretmanager_identity" {
+  create_duration = "90s"
+
+  depends_on = [google_project_service_identity.secretmanager]
+}
+
 resource "google_kms_crypto_key_iam_member" "secretmanager" {
   for_each = local.regions
 
   crypto_key_id = google_kms_crypto_key.this["${each.key}/secrets"].id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
   member        = "serviceAccount:${google_project_service_identity.secretmanager.email}"
+
+  depends_on = [time_sleep.secretmanager_identity]
 }
 
 # Solo los contenedores: los valores se cargan fuera de Terraform.
