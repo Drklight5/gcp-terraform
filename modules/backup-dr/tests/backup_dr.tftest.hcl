@@ -1,0 +1,185 @@
+mock_provider "google" {}
+mock_provider "google-beta" {}
+
+variables {
+  project_id  = "banorte-dev-bkp-prj"
+  environment = "dev"
+  domain      = "bkp"
+  labels = {
+    env         = "dev"
+    app         = "landing-zone"
+    owner       = "equipo-plataforma"
+    cost_center = "0000"
+  }
+}
+
+run "boveda_con_valores_por_defecto" {
+  command = plan
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.backup_vault_id == "banorte-dev-bkp-vault"
+    error_message = "La bóveda no sigue la convención de nombres."
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.location == "us-central1" && google_backup_dr_backup_vault.this.project == "banorte-dev-bkp-prj"
+    error_message = "Región o proyecto incorrectos."
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.backup_minimum_enforced_retention_duration == "604800s"
+    error_message = "La retención mínima por defecto debe ser de 7 días (604800s)."
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.access_restriction == "WITHIN_ORGANIZATION"
+    error_message = "El acceso por defecto debe limitarse a la organización."
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.deletion_policy == "PREVENT"
+    error_message = "Terraform no debe poder destruir la bóveda por defecto."
+  }
+
+  assert {
+    condition     = length(google_backup_dr_backup_vault.this.encryption_config) == 0
+    error_message = "Sin kms_key_id no debe configurarse CMEK."
+  }
+}
+
+run "retencion_configurable" {
+  command = plan
+
+  variables {
+    minimum_retention_days = 30
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.backup_minimum_enforced_retention_duration == "2592000s"
+    error_message = "30 días deben convertirse a 2592000s."
+  }
+}
+
+run "etiquetas_obligatorias" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for k in ["env", "app", "owner", "cost_center", "managed_by"] :
+      contains(keys(google_backup_dr_backup_vault.this.labels), k)
+    ]) && google_backup_dr_backup_vault.this.labels["managed_by"] == "terraform"
+    error_message = "Faltan etiquetas obligatorias."
+  }
+}
+
+run "cmek_y_region_de_dr" {
+  command = plan
+
+  variables {
+    location   = "us-east4"
+    kms_key_id = "projects/banorte-dev-sec-kms/locations/us-east4/keyRings/banorte-dev-sec-kr/cryptoKeys/banorte-dev-sec-backup"
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.encryption_config[0].kms_key_name == var.kms_key_id && google_backup_dr_backup_vault.this.location == "us-east4"
+    error_message = "La bóveda debe usar la llave CMEK y la región de DR."
+  }
+}
+
+run "opciones_para_pruebas" {
+  command = plan
+
+  variables {
+    deletion_policy    = "DELETE"
+    access_restriction = "WITHIN_PROJECT"
+    force_update       = true
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.deletion_policy == "DELETE" && google_backup_dr_backup_vault.this.access_restriction == "WITHIN_PROJECT" && google_backup_dr_backup_vault.this.force_update == true
+    error_message = "deletion_policy, access_restriction y force_update deben aplicarse."
+  }
+}
+
+run "entorno_common" {
+  command = plan
+
+  variables {
+    environment = "common"
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_vault.this.backup_vault_id == "banorte-common-bkp-vault"
+    error_message = "El entorno common debe componer banorte-common-<dominio>-vault."
+  }
+}
+
+run "rechaza_retencion_cero" {
+  command = plan
+
+  variables {
+    minimum_retention_days = 0
+  }
+
+  expect_failures = [var.minimum_retention_days]
+}
+
+run "rechaza_retencion_fraccionaria" {
+  command = plan
+
+  variables {
+    minimum_retention_days = 1.5
+  }
+
+  expect_failures = [var.minimum_retention_days]
+}
+
+run "rechaza_region_no_permitida" {
+  command = plan
+
+  variables {
+    location = "us-west1"
+  }
+
+  expect_failures = [var.location]
+}
+
+run "rechaza_acceso_invalido" {
+  command = plan
+
+  variables {
+    access_restriction = "PUBLICO"
+  }
+
+  expect_failures = [var.access_restriction]
+}
+
+run "rechaza_kms_invalida" {
+  command = plan
+
+  variables {
+    kms_key_id = "mi-llave"
+  }
+
+  expect_failures = [var.kms_key_id]
+}
+
+run "rechaza_politica_de_borrado_invalida" {
+  command = plan
+
+  variables {
+    deletion_policy = "FORCE"
+  }
+
+  expect_failures = [var.deletion_policy]
+}
+
+run "rechaza_etiquetas_incompletas" {
+  command = plan
+
+  variables {
+    labels = { env = "dev" }
+  }
+
+  expect_failures = [var.labels]
+}
