@@ -118,6 +118,13 @@ resource "google_project_iam_member" "tf_quota" {
   member  = google_service_account.tf[each.key].member
 }
 
+# Presupuesto del proyecto de servicio (enable_budget de project-factory).
+resource "google_billing_account_iam_member" "projects_costs_manager" {
+  billing_account_id = var.billing_account
+  role               = "roles/billing.costsManager"
+  member             = google_service_account.tf["projects"].member
+}
+
 # Lectura/escritura en prefijo propio; listado del bucket (requerido por el backend gcs).
 resource "google_storage_bucket_iam_member" "state_rw" {
   for_each = local.prefix_condition

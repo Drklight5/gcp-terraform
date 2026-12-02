@@ -111,7 +111,7 @@ Los dos primeros pueden acotarse a la carpeta o proyecto de seguridad cuando `1-
 
 | `roles/compute.xpnAdmin` (organización) | Adjuntar `banorte-common-lab-app` como proyecto de servicio del host (`google_compute_shared_vpc_service_project`); Shared VPC lo exige en la organización o en la carpeta. |
 
-Para presupuestos de proyecto (`enable_budget` de `project-factory`) haría falta además `roles/billing.costsManager` en la cuenta de facturación; no se otorga aquí mientras no se use.
+| `roles/billing.costsManager` (cuenta de facturación) | Crear el presupuesto del proyecto de servicio (`enable_budget` de `project-factory`). |
 
 ### sa-tf-workloads (5-workloads)
 Sin roles en la organización. `4-projects` le otorga `roles/editor` solo en cada proyecto de servicio que crea (salida `service_accounts.workloads`), de modo que nunca tiene permisos fuera de esos proyectos.
