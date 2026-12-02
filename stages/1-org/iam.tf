@@ -126,3 +126,17 @@ resource "google_project_iam_member" "devs_lab_project" {
   role    = each.value.role
   member  = local.group_members[each.value.group][each.value.index]
 }
+
+# Permisos de sa-tf-security (2-security) sobre los proyectos comunes. KMS, Secret
+# Manager y Access Context Manager ya los tiene a nivel organización (0-bootstrap).
+resource "google_project_iam_member" "tf_security_backup" {
+  project = module.projects[local.project_key["common_backup"]].project_id
+  role    = "roles/backupdr.admin" # Crear la bóveda de Backup and DR.
+  member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["security"]}"
+}
+
+resource "google_project_iam_member" "tf_security_identity" {
+  project = module.projects[local.project_key["common_security"]].project_id
+  role    = "roles/serviceusage.serviceUsageConsumer" # Crear el agente de servicio de Secret Manager (CMEK).
+  member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["security"]}"
+}

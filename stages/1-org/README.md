@@ -60,6 +60,15 @@ Estructura de la organización, políticas, proyectos comunes, auditoría e IAM 
 
 Las claves de los recursos no contienen correos, pero el ID de cada binding sí aparece en los mensajes de refresco de Terraform: los logs del CI deben pasar por `.github/scripts/mask.py`.
 
+## Permisos de sa-tf-security (para 2-security)
+
+KMS, Secret Manager y Access Context Manager los tiene a nivel organización desde `0-bootstrap`. Aquí se le agregan, sobre los proyectos comunes:
+
+| Rol | Proyecto | Para qué |
+|---|---|---|
+| `roles/backupdr.admin` | proyecto de respaldos | Crear la bóveda de Backup and DR. |
+| `roles/serviceusage.serviceUsageConsumer` | proyecto de seguridad | Crear el agente de servicio de Secret Manager, necesario para el CMEK de los secretos. |
+
 ## Ejecución
 
 Requiere `0-bootstrap` aplicado (roles de `sa-tf-org`, APIs del proyecto semilla y estado en el bucket).
@@ -110,6 +119,8 @@ terraform plan
 | [google_organization_iam_member.groups](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/organization_iam_member) | resource |
 | [google_project_iam_member.auditors_log_view](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
 | [google_project_iam_member.devs_lab_project](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.tf_security_backup](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
+| [google_project_iam_member.tf_security_identity](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
 | [terraform_remote_state.bootstrap](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 
 ## Inputs
