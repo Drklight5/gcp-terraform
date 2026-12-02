@@ -40,6 +40,7 @@ locals {
       "roles/networkconnectivity.hubAdmin",
       "roles/networkconnectivity.spokeAdmin",
       "roles/networkmanagement.admin",
+      "roles/resourcemanager.tagUser",
     ]
     projects = [
       "roles/resourcemanager.projectCreator",
