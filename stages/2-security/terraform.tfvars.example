@@ -1,13 +1,32 @@
-# Copiar a terraform.tfvars y completar. No incluir secretos: se leen de Secret Manager.
-org_id          = "000000000000"
-billing_account = "000000-000000-000000"
-environment     = "dev"            # dev | qa | prod
-primary_region  = "us-central1"
-dr_region       = "us-east4"
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore.
+org_id       = "000000000000"
+state_bucket = "banorte-bootstrap-seed-tfstate" # salida tfstate_bucket de 0-bootstrap
+
+primary_region = "us-central1" # us-central1 | us-east4
+
 labels = {
-  env        = "dev"
-  app        = "landing-zone"
-  owner      = "equipo-plataforma"
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
   cost_center = "0000"
-  managed_by = "terraform"
 }
+
+# Rotación de las llaves (máximo 90 días) y nivel de protección.
+rotation_period  = "7776000s"
+protection_level = "SOFTWARE"
+
+# Agentes de servicio que usan las llaves, por servicio (cuando existan sus proyectos).
+# key_members = {
+#   sql = ["serviceAccount:service-000000000000@gcp-sa-cloud-sql.iam.gserviceaccount.com"]
+# }
+
+# Secretos base (sin valores). Por defecto: db-password, api-key, jwt-signing-key y tls-private-key.
+# secrets = { "db-password" = {}, "api-key" = {} }
+secrets_deletion_protection = true
+
+# Perímetro de prod: dry run. Agrega aquí los números de los proyectos de prod en la fase 5.
+prod_project_numbers = []
+enforce_perimeter    = false
+
+# Bóveda de respaldos.
+backup_retention_days  = 7
+backup_deletion_policy = "PREVENT"
