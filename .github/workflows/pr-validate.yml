@@ -36,7 +36,7 @@ jobs:
         run: |
           # Lista las carpetas de módulo, etapa o entorno tocadas. Omite archivos borrados (--diff-filter=d).
           git diff --name-only --diff-filter=d "$BASE_SHA"..."$HEAD_SHA" \
-            | sed -nE 's#^(modules/[^/]+|stages/[^/]+/envs/[^/]+|stages/[^/]+)/.*#\1#p' \
+            | sed -nE 's#^(modules/[^/]+|stages/[^/]+/envs/[^/]+|stages/3-networks/(hub|onprem-sim)|stages/[^/]+)/.*#\1#p' \
             | sort -u > changed_dirs.txt
           : > validate_dirs.txt
           while read -r d; do
@@ -72,7 +72,7 @@ jobs:
               terraform -chdir="$d" test || rc=1
               echo "::endgroup::"
             fi
-          done < <(grep '^modules/' validate_dirs.txt || true)
+          done < <(grep -E '^(modules/|stages/3-networks/)' validate_dirs.txt || true)
           exit $rc
 
       - name: tflint
