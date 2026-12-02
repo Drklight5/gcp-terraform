@@ -85,8 +85,8 @@ variable "bgp_link_cidrs" {
 
 variable "create_tunnels" {
   type        = bool
-  description = "Crea los túneles y las sesiones BGP hacia el hub. Déjala en false hasta que el hub tenga su gateway (ver README: el hub y este lado se necesitan mutuamente)."
-  default     = false
+  description = "Crea los túneles y las sesiones BGP hacia el hub. Requiere que el hub ya tenga su gateway (ver README: el hub y este lado se necesitan mutuamente)."
+  default     = true
 }
 
 variable "shared_secret_version" {

@@ -286,12 +286,12 @@ run "secreto_de_la_vpn_legible_por_sa_tf_networks" {
   command = plan
 
   assert {
-    condition     = length(local.secrets["vpn-shared-secret"].iam_members) == 1 && local.secrets["vpn-shared-secret"].iam_members[0].role == "roles/secretmanager.secretAccessor"
-    error_message = "El secreto de la VPN debe poder leerse con secretAccessor."
+    condition     = toset([for b in local.secrets["vpn-shared-secret"].iam_members : b.role]) == toset(["roles/secretmanager.secretAccessor", "roles/secretmanager.viewer"])
+    error_message = "El secreto de la VPN necesita secretAccessor (versions.access) y viewer (versions.get): el recurso efímero consulta la versión antes de leerla."
   }
 
   assert {
-    condition     = local.secrets["vpn-shared-secret"].iam_members[0].member == "serviceAccount:sa-tf-networks@terraform-bnt.iam.gserviceaccount.com"
+    condition     = alltrue([for b in local.secrets["vpn-shared-secret"].iam_members : b.member == "serviceAccount:sa-tf-networks@terraform-bnt.iam.gserviceaccount.com"])
     error_message = "Solo sa-tf-networks (etapa 3) debe leer el secreto de la VPN."
   }
 }

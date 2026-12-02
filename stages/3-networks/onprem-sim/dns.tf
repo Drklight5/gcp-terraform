@@ -12,10 +12,6 @@ resource "google_dns_managed_zone" "corp" {
       network_url = google_compute_network.onprem.id
     }
   }
-
-  cloud_logging_config {
-    enable_logging = true
-  }
 }
 
 resource "google_dns_record_set" "vm" {
@@ -29,6 +25,11 @@ resource "google_dns_record_set" "vm" {
 
 # Reenvío entrante: da a la VPC una IP a la que el hub puede reenviar corp.local
 # por la VPN. Es la IP que va en onprem_dns_ip del módulo dns.
+#
+# Cloud DNS asigna esa IP a las subredes que ya existen cuando se crea la política.
+# Si la política nace antes que la subred (Terraform las creaba en paralelo) la
+# política queda con enable_inbound_forwarding = true pero sin ninguna dirección
+# DNS_RESOLVER, y el hub no tiene a dónde reenviar corp.local.
 resource "google_dns_policy" "inbound" {
   project                   = local.project_id
   name                      = "banorte-onprem-dns-inbound"
@@ -39,6 +40,8 @@ resource "google_dns_policy" "inbound" {
   networks {
     network_url = google_compute_network.onprem.id
   }
+
+  depends_on = [google_compute_subnetwork.onprem]
 }
 
 # IP del reenvío entrante: Cloud DNS la toma de la subred y no la expone en la

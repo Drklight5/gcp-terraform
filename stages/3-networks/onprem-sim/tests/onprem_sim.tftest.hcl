@@ -42,6 +42,10 @@ variables {
 run "red_y_vm_sin_tuneles" {
   command = plan
 
+  variables {
+    create_tunnels = false
+  }
+
   assert {
     condition     = google_compute_network.onprem.auto_create_subnetworks == false && google_compute_subnetwork.onprem.ip_cidr_range == "192.168.0.0/24"
     error_message = "La VPC debe tener una subred manual dentro de 192.168.0.0/16."
@@ -107,6 +111,12 @@ run "dns_corp_local" {
   assert {
     condition     = google_dns_policy.inbound.enable_inbound_forwarding == true
     error_message = "El reenvío entrante permite que el hub consulte corp.local por la VPN."
+  }
+
+  # Cloud DNS rechaza cloud_logging_config en zonas privadas (dns.tf no lo declara); las consultas se registran en la política.
+  assert {
+    condition     = google_dns_policy.inbound.enable_logging == true
+    error_message = "Las consultas de la zona privada se registran en la política de DNS, no en la zona."
   }
 }
 
