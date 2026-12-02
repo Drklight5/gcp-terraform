@@ -6,7 +6,7 @@ VPC spoke por entorno conectada al hub.
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | ~> 1.16.0 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 8.10 |
 | <a name="requirement_google-beta"></a> [google-beta](#requirement\_google-beta) | ~> 8.10 |
@@ -14,7 +14,7 @@ VPC spoke por entorno conectada al hub.
 ## Providers
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="provider_google"></a> [google](#provider\_google) | 8.12.0 |
 | <a name="provider_google-beta"></a> [google-beta](#provider\_google-beta) | 8.12.0 |
 
@@ -25,7 +25,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [google-beta_google_compute_global_address.managed_services](https://registry.terraform.io/providers/hashicorp/google-beta/latest/docs/resources/google_compute_global_address) | resource |
 | [google-beta_google_service_networking_connection.managed_services](https://registry.terraform.io/providers/hashicorp/google-beta/latest/docs/resources/google_service_networking_connection) | resource |
 | [google_compute_network.spoke](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_network) | resource |
@@ -44,7 +44,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_connectivity_mode"></a> [connectivity\_mode](#input\_connectivity\_mode) | Modo de conectividad con el hub: 'ncc' o 'peering'. | `string` | `"ncc"` | no |
 | <a name="input_dr_region"></a> [dr\_region](#input\_dr\_region) | Región de DR. | `string` | `"us-east4"` | no |
 | <a name="input_enable_internet_egress"></a> [enable\_internet\_egress](#input\_enable\_internet\_egress) | Crear ruta 0.0.0.0/0 hacia default-internet-gateway para que Cloud NAT pueda interceptar el tráfico de salida. | `bool` | `true` | no |
@@ -62,7 +62,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_gke_secondary_ranges"></a> [gke\_secondary\_ranges](#output\_gke\_secondary\_ranges) | Nombres de los rangos secundarios de GKE para pods y servicios. |
 | <a name="output_network_id"></a> [network\_id](#output\_network\_id) | ID de la VPC spoke. |
 | <a name="output_network_self_link"></a> [network\_self\_link](#output\_network\_self\_link) | Self-link de la VPC spoke. |

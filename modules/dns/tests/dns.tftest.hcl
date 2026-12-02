@@ -180,3 +180,22 @@ run "etiquetas_en_todas_las_zonas" {
     error_message = "La zona de cada entorno lleva el env de su entorno y managed_by = terraform."
   }
 }
+
+# Antes de que existan los entornos solo se crean las zonas del hub.
+run "sin_entornos_solo_zonas_del_hub" {
+  command = plan
+
+  variables {
+    env_network_ids = {}
+  }
+
+  assert {
+    condition = (
+      length(google_dns_managed_zone.env) == 0 &&
+      length(google_dns_managed_zone.peering) == 0 &&
+      google_dns_managed_zone.onprem_forwarding.dns_name == "corp.local." &&
+      google_dns_managed_zone.googleapis.dns_name == "googleapis.com."
+    )
+    error_message = "Sin entornos debe haber solo la zona de reenvío y la de googleapis.com."
+  }
+}

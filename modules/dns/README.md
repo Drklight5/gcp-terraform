@@ -47,7 +47,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_env_network_ids"></a> [env\_network\_ids](#input\_env\_network\_ids) | ID o self-link de la VPC de cada entorno, por nombre (dev, qa, prod). | `map(string)` | n/a | yes |
+| <a name="input_env_network_ids"></a> [env\_network\_ids](#input\_env\_network\_ids) | ID o self-link de la VPC de cada entorno, por nombre (dev, qa, prod). Puede estar vacío mientras los entornos no existan: solo se crean las zonas del hub. | `map(string)` | `{}` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Nombre del entorno que forma los nombres de las zonas del hub (siempre 'hub'). | `string` | `"hub"` | no |
 | <a name="input_hub_network_id"></a> [hub\_network\_id](#input\_hub\_network\_id) | ID o self-link de la VPC hub (salida network\_id de network-hub). Aloja la zona de reenvío y la de googleapis.com. | `string` | n/a | yes |
 | <a name="input_internal_domain"></a> [internal\_domain](#input\_internal\_domain) | Dominio interno; cada entorno recibe <entorno>.<dominio>. | `string` | `"banorte.internal"` | no |

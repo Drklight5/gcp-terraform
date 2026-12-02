@@ -166,3 +166,20 @@ run "sin_ip_publica_en_nat" {
     error_message = "Cloud NAT no debe usar IPs públicas fijas."
   }
 }
+
+# La política OPA [labels] no exime a google_compute_global_address.
+run "rango_de_servicios_administrados_con_etiquetas" {
+  command = plan
+
+  variables {
+    hub_ncc_hub_id = "projects/test/locations/global/hubs/hub"
+  }
+
+  assert {
+    condition = alltrue([
+      for k in ["env", "app", "owner", "cost_center", "managed_by"] :
+      try(google_compute_global_address.managed_services.labels[k], "") != ""
+    ])
+    error_message = "google_compute_global_address.managed_services debe llevar env, app, owner, cost_center y managed_by."
+  }
+}
