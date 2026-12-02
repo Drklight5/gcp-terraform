@@ -74,6 +74,11 @@ variables {
 run "primera_pasada_solo_hub_y_politica" {
   command = plan
 
+  variables {
+    connect_onprem_sim = false
+    dns_envs           = []
+  }
+
   assert {
     condition     = length(module.hybrid) == 0 && length(module.dns) == 0
     error_message = "Sin connect_onprem_sim solo debe haber el hub y la política jerárquica."
@@ -122,6 +127,7 @@ run "segunda_pasada_vpn_y_dns" {
 
   variables {
     connect_onprem_sim = true
+    dns_envs           = []
   }
 
   assert {
@@ -240,7 +246,8 @@ run "dns_envs_sin_vpn" {
   command = plan
 
   variables {
-    dns_envs = ["dev"]
+    connect_onprem_sim = false
+    dns_envs           = ["dev"]
   }
 
   expect_failures = [var.dns_envs]

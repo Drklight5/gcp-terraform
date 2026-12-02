@@ -139,8 +139,8 @@ variable "shared_secret_version" {
 
 variable "connect_onprem_sim" {
   type        = bool
-  description = "Segunda pasada (ver README de la etapa): lee el estado de onprem-sim y crea la VPN hacia su gateway, el radio híbrido de NCC y el reenvío de corp.local. Déjala en false hasta que onprem-sim tenga su gateway y su DNS."
-  default     = false
+  description = "Segunda pasada (ver README de la etapa): lee el estado de onprem-sim y crea la VPN hacia su gateway, el radio híbrido de NCC y el reenvío de corp.local. Requiere que onprem-sim ya tenga su gateway y su DNS (con false, la primera pasada)."
+  default     = true
 }
 
 variable "onprem_dns_ip" {
@@ -156,7 +156,7 @@ variable "onprem_dns_ip" {
 variable "dns_envs" {
   type        = list(string)
   description = "Entornos cuya VPC ya existe y recibe zonas privadas y de peering (tercera pasada). Cada uno se lee del estado de 3-networks/<entorno>."
-  default     = []
+  default     = ["dev"]
   validation {
     condition     = alltrue([for e in var.dns_envs : contains(["dev", "qa", "prod"], e)])
     error_message = "dns_envs solo admite dev, qa y prod."

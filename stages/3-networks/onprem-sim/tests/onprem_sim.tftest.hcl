@@ -42,6 +42,10 @@ variables {
 run "red_y_vm_sin_tuneles" {
   command = plan
 
+  variables {
+    create_tunnels = false
+  }
+
   assert {
     condition     = google_compute_network.onprem.auto_create_subnetworks == false && google_compute_subnetwork.onprem.ip_cidr_range == "192.168.0.0/24"
     error_message = "La VPC debe tener una subred manual dentro de 192.168.0.0/16."
