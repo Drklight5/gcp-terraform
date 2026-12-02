@@ -66,7 +66,7 @@ Cada lado necesita algo del otro para crear sus túneles:
 
 `apply.yml` aplica `hub` antes que `onprem-sim`. Para que ninguno falle al primer apply, todo lo que depende del otro lado está detrás de dos variables con valor por defecto `false`, y **conectarlos es un cambio de esos valores por defecto**: los workflows solo guardan `TF_VAR_*` fijos, no hay `terraform.tfvars` en CI, y un merge aplica las raíces cuyos archivos cambiaron.
 
-El hub lee el estado de onprem-sim con `terraform_remote_state` y `defaults` para las dos salidas (`null`), pero solo con `connect_onprem_sim = true` (`count`). Sin esa guarda, un estado que aún no existe no se trata como vacío: la lectura falla con `Unable to find remote state` y rompería el primer apply del hub.
+El hub lee el estado de onprem-sim con `terraform_remote_state` solo con `connect_onprem_sim = true` (`count`). En GCS un estado que no existe devuelve salidas vacías, no un error: los `defaults` (`null`) evitan el error de atributo y `terraform_data.onprem_sim_ready` detiene el plan con un mensaje claro. Los entornos usan `defaults` con un hub de relleno para que `pr-plan` evalúe antes de que el hub se aplique; aplicar con ese relleno falla en la API.
 
 ### Secuencia exacta con los workflows actuales
 

@@ -17,6 +17,13 @@ data "terraform_remote_state" "hub" {
     bucket = var.state_bucket
     prefix = "3-networks/hub"
   }
+
+  # Mientras el hub no se haya aplicado, el estado está vacío y las salidas no existen:
+  # estos valores dejan que el plan (pr-plan) se evalúe. Aplicar con ellos falla en la API.
+  defaults = {
+    ncc_hub_id        = "projects/pendiente/locations/global/hubs/pendiente-aplicar-hub"
+    network_self_link = "https://www.googleapis.com/compute/v1/projects/pendiente/global/networks/pendiente-aplicar-hub"
+  }
 }
 
 locals {

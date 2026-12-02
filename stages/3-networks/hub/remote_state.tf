@@ -18,9 +18,8 @@ data "terraform_remote_state" "security" {
   }
 }
 
-# Solo con connect_onprem_sim: sin el estado de onprem-sim, Terraform no lo trata
-# como vacío (error "Unable to find remote state"), así que la lectura es opcional.
-# Los defaults cubren el caso de un estado que existe pero aún no publica estas salidas.
+# Solo con connect_onprem_sim. Si onprem-sim aún no se aplicó, el estado está vacío:
+# los defaults evitan el error de atributo y terraform_data.onprem_sim_ready explica qué falta.
 data "terraform_remote_state" "onprem_sim" {
   count   = var.connect_onprem_sim ? 1 : 0
   backend = "gcs"
