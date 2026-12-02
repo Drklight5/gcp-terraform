@@ -145,8 +145,8 @@ variable "connect_onprem_sim" {
 
 variable "onprem_dns_ip" {
   type        = string
-  description = "IP del DNS on-premises si onprem-sim no la publica (dns_inbound_forwarder_ip es null). Solo se usa con connect_onprem_sim = true."
-  default     = null
+  description = "IP del DNS on-premises si onprem-sim no la publica (dns_inbound_forwarder_ip es null). Solo se usa con connect_onprem_sim = true. Respaldo: si el estado de onprem-sim publica la IP, esa tiene prioridad. 192.168.0.4 es la que Cloud DNS asignó al reenvío entrante de la demo; quitarla cuando onprem-sim ya la publique en su estado."
+  default     = "192.168.0.4"
   validation {
     condition     = var.onprem_dns_ip == null || can(cidrhost("${var.onprem_dns_ip}/32", 0))
     error_message = "onprem_dns_ip debe ser una IPv4 válida."
