@@ -135,6 +135,11 @@ run "jerarquica_delega_con_goto_next" {
     condition     = google_compute_firewall_policy_rule.hierarchical["default-deny-ingress"].action == "goto_next"
     error_message = "hierarchical_default_action debe cambiar la acción final."
   }
+
+  assert {
+    condition     = google_compute_firewall_policy_rule.hierarchical["default-deny-ingress"].enable_logging == false && google_compute_firewall_policy_rule.hierarchical["allow-health-checks"].enable_logging == true
+    error_message = "goto_next no admite logs; las demás reglas sí los llevan."
+  }
 }
 
 run "red_basica_niega_salida" {

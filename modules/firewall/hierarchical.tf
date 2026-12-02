@@ -71,7 +71,8 @@ resource "google_compute_firewall_policy_rule" "hierarchical" {
   priority        = each.value.priority
   direction       = "INGRESS"
   action          = each.value.action
-  enable_logging  = true
+  # La API rechaza enable_logging en una regla goto_next.
+  enable_logging = each.value.action != "goto_next"
 
   match {
     src_ip_ranges = each.value.src_ranges
