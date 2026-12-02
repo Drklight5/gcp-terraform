@@ -69,7 +69,6 @@ module "firewall" {
   enable_network_policy = true
   project_id            = "banorte-common-lab"
   network_id            = "projects/banorte-common-lab/global/networks/banorte-dev-net-vpc"
-  egress_allowed_fqdns  = ["*.googleapis.com"]
   network_rules = {
     web-a-app = { priority = 1000, source_tags = ["web"], target_tags = ["app"], ports = ["8080"] }
   }
@@ -113,7 +112,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_domain"></a> [domain](#input\_domain) | Dominio funcional usado en los nombres (banorte-<entorno>-<dominio>-<recurso>). | `string` | n/a | yes |
-| <a name="input_egress_allowed_fqdns"></a> [egress\_allowed\_fqdns](#input\_egress\_allowed\_fqdns) | FQDN a los que la política de red permite salida (sin ellos solo hay salida a internal\_cidrs). Cualquier otra salida se niega. | `list(string)` | `[]` | no |
+| <a name="input_egress_allowed_fqdns"></a> [egress\_allowed\_fqdns](#input\_egress\_allowed\_fqdns) | FQDN exactos a los que la política de red permite salida (sin ellos no se crea la regla egress-allow-fqdns). No admite comodines: Google Cloud rechaza '*' en dest\_fqdns; las APIs de Google salen por google\_apis\_cidrs. Cualquier otra salida se niega. | `list(string)` | `[]` | no |
 | <a name="input_egress_allowed_ports"></a> [egress\_allowed\_ports](#input\_egress\_allowed\_ports) | Puertos TCP permitidos hacia egress\_allowed\_fqdns. | `list(string)` | <pre>[<br/>  "443"<br/>]</pre> | no |
 | <a name="input_enable_hierarchical_policy"></a> [enable\_hierarchical\_policy](#input\_enable\_hierarchical\_policy) | Crea la política de firewall jerárquica y la asocia a la organización. Requiere parent = organizations/<número> y una llave de etiqueta de toda la organización (network = null). | `bool` | `false` | no |
 | <a name="input_enable_network_policy"></a> [enable\_network\_policy](#input\_enable\_network\_policy) | Crea la política de firewall de red de la VPC, sus reglas y su asociación. Requiere project\_id y network\_id. | `bool` | `false` | no |

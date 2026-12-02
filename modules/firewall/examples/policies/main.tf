@@ -19,7 +19,6 @@ module "firewall" {
   enable_network_policy = true
   project_id            = "banorte-common-lab"
   network_id            = "projects/banorte-common-lab/global/networks/banorte-dev-net-vpc"
-  egress_allowed_fqdns  = ["*.googleapis.com"]
 
   network_rules = {
     web-a-app = {

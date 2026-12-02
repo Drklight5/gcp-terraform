@@ -51,7 +51,6 @@ module "firewall" {
   enable_network_policy = true
   project_id            = local.project_id
   network_id            = module.spoke.network_id
-  egress_allowed_fqdns  = ["*.googleapis.com"]
 
   network_rules = {
     web-a-app = {
