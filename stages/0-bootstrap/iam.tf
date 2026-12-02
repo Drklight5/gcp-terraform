@@ -44,6 +44,8 @@ locals {
     ]
     projects = [
       "roles/resourcemanager.projectCreator",
+      # Adjuntar proyectos de servicio a la Shared VPC (se pide en la organización).
+      "roles/compute.xpnAdmin",
     ]
     # Editor se otorga en 4-projects, solo en proyectos de servicio.
     workloads = []
