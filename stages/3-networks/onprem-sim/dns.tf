@@ -12,10 +12,6 @@ resource "google_dns_managed_zone" "corp" {
       network_url = google_compute_network.onprem.id
     }
   }
-
-  cloud_logging_config {
-    enable_logging = true
-  }
 }
 
 resource "google_dns_record_set" "vm" {

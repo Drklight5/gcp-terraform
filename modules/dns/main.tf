@@ -40,10 +40,6 @@ resource "google_dns_managed_zone" "env" {
       network_url = each.value
     }
   }
-
-  cloud_logging_config {
-    enable_logging = true
-  }
 }
 
 # Reenvío de corp.local al DNS del datacenter. Vive en el hub y los entornos
@@ -68,10 +64,6 @@ resource "google_dns_managed_zone" "onprem_forwarding" {
       forwarding_path = "private"
     }
   }
-
-  cloud_logging_config {
-    enable_logging = true
-  }
 }
 
 # googleapis.com privada: *.googleapis.com resuelve a restricted.googleapis.com
@@ -88,10 +80,6 @@ resource "google_dns_managed_zone" "googleapis" {
     networks {
       network_url = var.hub_network_id
     }
-  }
-
-  cloud_logging_config {
-    enable_logging = true
   }
 }
 
@@ -134,9 +122,5 @@ resource "google_dns_managed_zone" "peering" {
     target_network {
       network_url = var.hub_network_id
     }
-  }
-
-  cloud_logging_config {
-    enable_logging = true
   }
 }

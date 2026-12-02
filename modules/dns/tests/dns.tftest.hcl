@@ -181,6 +181,23 @@ run "etiquetas_en_todas_las_zonas" {
   }
 }
 
+# Cloud DNS rechaza cloud_logging_config en zonas privadas ("Logging may only be
+# enabled for PUBLIC ManagedZones"): el error solo saldría en el apply.
+run "zonas_privadas_sin_cloud_logging_config" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for z in concat(
+        values(google_dns_managed_zone.env),
+        values(google_dns_managed_zone.peering),
+        [google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis]
+      ) : z.visibility == "private" && length(z.cloud_logging_config) == 0
+    ])
+    error_message = "Las zonas privadas no admiten cloud_logging_config: Cloud DNS lo rechaza al aplicar."
+  }
+}
+
 # Antes de que existan los entornos solo se crean las zonas del hub.
 run "sin_entornos_solo_zonas_del_hub" {
   command = plan
