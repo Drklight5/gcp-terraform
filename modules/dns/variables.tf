@@ -16,10 +16,11 @@ variable "hub_network_id" {
 
 variable "env_network_ids" {
   type        = map(string)
-  description = "ID o self-link de la VPC de cada entorno, por nombre (dev, qa, prod)."
+  description = "ID o self-link de la VPC de cada entorno, por nombre (dev, qa, prod). Puede estar vacío mientras los entornos no existan: solo se crean las zonas del hub."
+  default     = {}
   validation {
-    condition     = length(var.env_network_ids) > 0 && alltrue([for e in keys(var.env_network_ids) : contains(["dev", "qa", "prod"], e)])
-    error_message = "env_network_ids debe tener al menos un entorno y solo las claves dev, qa o prod."
+    condition     = alltrue([for e in keys(var.env_network_ids) : contains(["dev", "qa", "prod"], e)])
+    error_message = "env_network_ids solo admite las claves dev, qa o prod."
   }
 }
 

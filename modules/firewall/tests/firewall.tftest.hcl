@@ -17,22 +17,22 @@ run "llave_para_firewall_en_toda_la_organizacion" {
   command = plan
 
   assert {
-    condition     = google_tags_tag_key.this.purpose == "GCE_FIREWALL"
+    condition     = google_tags_tag_key.this[0].purpose == "GCE_FIREWALL"
     error_message = "La llave debe tener purpose GCE_FIREWALL."
   }
 
   assert {
-    condition     = google_tags_tag_key.this.parent == var.parent
+    condition     = google_tags_tag_key.this[0].parent == var.parent
     error_message = "La llave debe crearse en el padre indicado."
   }
 
   assert {
-    condition     = google_tags_tag_key.this.short_name == "banorte-dev-net-fw"
+    condition     = google_tags_tag_key.this[0].short_name == "banorte-dev-net-fw"
     error_message = "La llave no sigue la convención de nombres."
   }
 
   assert {
-    condition     = google_tags_tag_key.this.purpose_data == tomap({ organization = "auto" })
+    condition     = google_tags_tag_key.this[0].purpose_data == tomap({ organization = "auto" })
     error_message = "Sin network, purpose_data debe ser organization = auto."
   }
 
@@ -55,7 +55,7 @@ run "llave_limitada_a_una_red" {
   }
 
   assert {
-    condition     = google_tags_tag_key.this.purpose_data == tomap({ network = "banorte-dev-net-host/banorte-dev-net-vpc" })
+    condition     = google_tags_tag_key.this[0].purpose_data == tomap({ network = "banorte-dev-net-host/banorte-dev-net-vpc" })
     error_message = "Con network, purpose_data debe contener solo la red."
   }
 }
@@ -155,7 +155,7 @@ run "entorno_common" {
   }
 
   assert {
-    condition     = google_tags_tag_key.this.short_name == "banorte-common-net-fw"
+    condition     = google_tags_tag_key.this[0].short_name == "banorte-common-net-fw"
     error_message = "El entorno common debe componer banorte-common-<dominio>-fw."
   }
 }

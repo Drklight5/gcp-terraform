@@ -17,6 +17,8 @@ Lee de `1-org` el proyecto (`project_ids["common_net_hub"]`) y de `2-security` e
 
 ## Orden de aplicación
 
+> Con los workflows (`apply.yml` aplica `hub` antes que `onprem-sim`) el orden se resuelve en dos merges: ver el [README de la etapa](../README.md#orden-de-aplicación-hub--onprem-sim). Lo de abajo describe los pasos a mano.
+
 El hub y este lado se necesitan mutuamente: cada túnel exige que el gateway del otro lado ya exista. Por eso se aplica en tres pasos, con `create_tunnels` apagado al principio:
 
 1. **onprem-sim** con `create_tunnels = false`: VPC, gateway HA VPN, VM y DNS.

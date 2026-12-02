@@ -168,6 +168,7 @@ resource "google_compute_global_address" "managed_services" {
   address       = local.managed_services_address
   prefix_length = local.managed_services_prefix_length
   network       = google_compute_network.spoke.id
+  labels        = local.common_labels
 }
 
 resource "google_service_networking_connection" "managed_services" {

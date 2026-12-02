@@ -66,6 +66,22 @@ variable "tag_values" {
   }
 }
 
+variable "existing_tag_value_ids" {
+  description = "IDs de valores de etiqueta que ya existen (tagValues/<número>), por nombre corto: por ejemplo tag_value_ids de 1-org. Con valor, el módulo no crea la llave ni los valores y las políticas usan estos IDs. null = los crea."
+  type        = map(string)
+  default     = null
+
+  validation {
+    condition     = var.existing_tag_value_ids == null || alltrue([for v in values(var.existing_tag_value_ids) : can(regex("^tagValues/[0-9]+$", v))])
+    error_message = "Cada ID de existing_tag_value_ids debe tener el formato tagValues/<número>."
+  }
+
+  validation {
+    condition     = var.existing_tag_value_ids == null || alltrue([for name in keys(var.tag_values) : contains(keys(var.existing_tag_value_ids), name)])
+    error_message = "existing_tag_value_ids debe incluir un ID por cada nombre de tag_values."
+  }
+}
+
 # --- Política jerárquica (organización) ---
 
 variable "enable_hierarchical_policy" {

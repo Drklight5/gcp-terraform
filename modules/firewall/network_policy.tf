@@ -111,7 +111,7 @@ resource "google_compute_network_firewall_policy_rule" "this" {
     dynamic "src_secure_tags" {
       for_each = each.value.source_tags
       content {
-        name = google_tags_tag_value.this[src_secure_tags.value].id
+        name = local.tag_value_ids[src_secure_tags.value]
       }
     }
   }
@@ -119,7 +119,7 @@ resource "google_compute_network_firewall_policy_rule" "this" {
   dynamic "target_secure_tags" {
     for_each = each.value.target_tags
     content {
-      name = google_tags_tag_value.this[target_secure_tags.value].id
+      name = local.tag_value_ids[target_secure_tags.value]
     }
   }
 }
