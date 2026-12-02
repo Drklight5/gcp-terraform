@@ -269,14 +269,19 @@ variable "network_rules" {
 }
 
 variable "egress_allowed_fqdns" {
-  description = "FQDN a los que la política de red permite salida (sin ellos solo hay salida a internal_cidrs). Cualquier otra salida se niega."
+  description = "FQDN exactos a los que la política de red permite salida (sin ellos no se crea la regla egress-allow-fqdns). No admite comodines: Google Cloud rechaza '*' en dest_fqdns; las APIs de Google salen por google_apis_cidrs. Cualquier otra salida se niega."
   type        = list(string)
   default     = []
   nullable    = false
 
   validation {
-    condition     = alltrue([for f in var.egress_allowed_fqdns : can(regex("^(\\*\\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}\\.?$", f))])
-    error_message = "Cada FQDN debe ser un nombre de dominio en minúsculas (ej. api.example.com o *.googleapis.com)."
+    condition     = alltrue([for f in var.egress_allowed_fqdns : !strcontains(f, "*")])
+    error_message = "egress_allowed_fqdns no admite comodines ('*'): Google Cloud los rechaza en dest_fqdns al aplicar. Usa el FQDN exacto; las APIs de Google ya salen por google_apis_cidrs."
+  }
+
+  validation {
+    condition     = alltrue([for f in var.egress_allowed_fqdns : can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}\\.?$", f))])
+    error_message = "Cada FQDN debe ser un nombre de dominio exacto en minúsculas (ej. api.example.com)."
   }
 }
 

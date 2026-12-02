@@ -189,7 +189,7 @@ run "red_salida_solo_a_fqdn_y_reglas_por_etiqueta" {
     enable_network_policy = true
     project_id            = "banorte-common-lab"
     network_id            = "projects/banorte-common-lab/global/networks/banorte-dev-net-vpc"
-    egress_allowed_fqdns  = ["*.googleapis.com", "api.example.com"]
+    egress_allowed_fqdns  = ["api.example.com", "registry.example.com"]
     network_rules = {
       web-a-app = {
         priority    = 1000
@@ -207,7 +207,7 @@ run "red_salida_solo_a_fqdn_y_reglas_por_etiqueta" {
   }
 
   assert {
-    condition     = toset(google_compute_network_firewall_policy_rule.this["egress-allow-fqdns"].match[0].dest_fqdns) == toset(["*.googleapis.com", "api.example.com"])
+    condition     = toset(google_compute_network_firewall_policy_rule.this["egress-allow-fqdns"].match[0].dest_fqdns) == toset(["api.example.com", "registry.example.com"])
     error_message = "La salida debe limitarse a los FQDN configurados."
   }
 
@@ -446,6 +446,57 @@ run "rechaza_fqdn_invalido" {
   }
 
   expect_failures = [var.egress_allowed_fqdns]
+}
+
+run "rechaza_fqdn_con_comodin_al_inicio" {
+  command = plan
+
+  variables {
+    egress_allowed_fqdns = ["*.googleapis.com"]
+  }
+
+  expect_failures = [var.egress_allowed_fqdns]
+}
+
+run "rechaza_fqdn_con_comodin_en_medio" {
+  command = plan
+
+  variables {
+    egress_allowed_fqdns = ["api.example.com", "api.*.example.com"]
+  }
+
+  expect_failures = [var.egress_allowed_fqdns]
+}
+
+run "rechaza_fqdn_solo_comodin" {
+  command = plan
+
+  variables {
+    egress_allowed_fqdns = ["*"]
+  }
+
+  expect_failures = [var.egress_allowed_fqdns]
+}
+
+run "sin_fqdn_no_crea_regla_de_fqdn" {
+  command = plan
+
+  variables {
+    enable_network_policy = true
+    project_id            = "banorte-common-lab"
+    network_id            = "projects/banorte-common-lab/global/networks/banorte-dev-net-vpc"
+    egress_allowed_fqdns  = []
+  }
+
+  assert {
+    condition     = !contains(keys(google_compute_network_firewall_policy_rule.this), "egress-allow-fqdns")
+    error_message = "Con la lista de FQDN vacía no debe crearse egress-allow-fqdns."
+  }
+
+  assert {
+    condition     = contains(keys(google_compute_network_firewall_policy_rule.this), "egress-allow-google-apis")
+    error_message = "Las APIs de Google deben seguir saliendo por google_apis_cidrs."
+  }
 }
 
 run "rechaza_cidr_onprem_invalido" {
