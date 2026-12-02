@@ -25,7 +25,7 @@ Dos key rings en el proyecto de seguridad, uno por región (`banorte-common-sec-
 ### Secretos (`secrets.tf`)
 Módulo `secrets`: `db-password`, `api-key`, `jwt-signing-key` y `tls-private-key` (`banorte-common-sec-<nombre>`), replicados en las dos regiones con CMEK. **Sin versiones**: los valores se cargan fuera de Terraform. Se cambian con la variable `secrets`.
 
-Se crea el agente de servicio de Secret Manager (`google_project_service_identity`, proveedor beta) y se le da permiso sobre las llaves `secrets` de las dos regiones, antes de crear los secretos.
+Se crea el agente de servicio de Secret Manager (`google_project_service_identity`, proveedor beta) y se le da permiso sobre las llaves `secrets` de las dos regiones, antes de crear los secretos. Entre ambos pasos hay una espera de 90 s (`time_sleep`, proveedor `hashicorp/time`): IAM tarda en ver el agente recién creado y el primer apply falló con `Service account ... does not exist`.
 
 ### Perímetro (`perimeter.tf`)
 - Política de acceso de la organización (`banorte-landing-zone`). **Solo puede haber una sin ámbito por organización**: si ya existiera, hay que importarla.
@@ -70,6 +70,7 @@ Se aplica desde el CI como `sa-tf-security`.
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | ~> 1.16.0 |
 | <a name="requirement_google"></a> [google](#requirement\_google) | ~> 8.10 |
 | <a name="requirement_google-beta"></a> [google-beta](#requirement\_google-beta) | ~> 8.10 |
+| <a name="requirement_time"></a> [time](#requirement\_time) | ~> 0.13 |
 
 ## Providers
 
@@ -78,6 +79,7 @@ Se aplica desde el CI como `sa-tf-security`.
 | <a name="provider_google"></a> [google](#provider\_google) | 8.12.0 |
 | <a name="provider_google-beta"></a> [google-beta](#provider\_google-beta) | 8.12.0 |
 | <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
+| <a name="provider_time"></a> [time](#provider\_time) | 0.14.2 |
 
 ## Modules
 
@@ -97,6 +99,7 @@ Se aplica desde el CI como `sa-tf-security`.
 | [google_kms_crypto_key_iam_member.secretmanager](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/kms_crypto_key_iam_member) | resource |
 | [google_kms_crypto_key_iam_member.users](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/kms_crypto_key_iam_member) | resource |
 | [google_kms_key_ring.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/kms_key_ring) | resource |
+| [time_sleep.secretmanager_identity](https://registry.terraform.io/providers/hashicorp/time/latest/docs/resources/sleep) | resource |
 | [terraform_remote_state.bootstrap](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 | [terraform_remote_state.org](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 

@@ -1,5 +1,6 @@
 mock_provider "google" {}
 mock_provider "google-beta" {}
+mock_provider "time" {}
 
 # El estado remoto de 0-bootstrap y 1-org no existe en las pruebas.
 override_data {
@@ -269,4 +270,13 @@ run "rechaza_etiquetas_incompletas" {
   }
 
   expect_failures = [var.labels]
+}
+
+run "espera_tras_crear_el_agente_de_secret_manager" {
+  command = plan
+
+  assert {
+    condition     = time_sleep.secretmanager_identity.create_duration == "90s"
+    error_message = "Debe esperarse a que IAM vea el agente de servicio antes de darle permiso sobre las llaves."
+  }
 }

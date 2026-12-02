@@ -10,5 +10,10 @@ terraform {
       source  = "hashicorp/google-beta"
       version = "~> 8.10"
     }
+    # Espera tras crear el agente de servicio de Secret Manager (secrets.tf).
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
   }
 }
