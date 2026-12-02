@@ -1,0 +1,27 @@
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore.
+# No incluir secretos.
+org_id          = "000000000000"
+seed_project_id = "<proyecto-semilla>"
+state_bucket    = "<bucket-semilla>"
+environment     = "qa"
+
+primary_region    = "us-central1"
+dr_region         = "us-east4"
+connectivity_mode = "ncc" # ncc | peering; el mismo que el hub
+onprem_cidrs      = ["192.168.0.0/16"]
+
+# Plan IP de qa: son los valores por defecto.
+subnet_cidrs = {
+    primary          = "10.20.0.0/20"
+    gke_nodes        = "10.20.16.0/20"
+    gke_services     = "10.20.32.0/20"
+    gke_pods         = "10.20.64.0/18"
+    managed_services = "10.20.240.0/20"
+}
+
+# Opcional: son los valores por defecto. env y managed_by se fijan en la raíz.
+labels = {
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
+  cost_center = "0000"
+}
