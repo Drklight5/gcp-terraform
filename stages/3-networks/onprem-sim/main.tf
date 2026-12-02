@@ -7,8 +7,9 @@ locals {
   region = var.primary_region
   zone   = "${var.primary_region}-a"
 
+  # Etiquetas completas (env, app, owner, cost_center, managed_by) para todo recurso que las acepte.
   labels = merge(var.labels, {
-    env        = "onprem"
+    env        = "common"
     managed_by = "terraform"
   })
 

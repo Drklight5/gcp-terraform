@@ -11,6 +11,10 @@
 
 Lee de `1-org` el proyecto (`project_ids["common_net_hub"]`) y de `2-security` el ID del secreto (`secret_ids["vpn-shared-secret"]`), en `remote_state.tf`.
 
+## Etiquetas
+
+`labels` (por defecto `app = "landing-zone"`, `owner = "equipo-plataforma"`, `cost_center = "0000"`) debe incluir `app`, `owner` y `cost_center`, como en 2-security. La raíz fija `env = "common"` y `managed_by = "terraform"` y las pone en todo recurso que acepte etiquetas, para pasar la política `[labels]` de OPA.
+
 ## Orden de aplicación
 
 El hub y este lado se necesitan mutuamente: cada túnel exige que el gateway del otro lado ya exista. Por eso se aplica en tres pasos, con `create_tunnels` apagado al principio:

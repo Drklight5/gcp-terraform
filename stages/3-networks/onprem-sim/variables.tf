@@ -100,7 +100,17 @@ variable "shared_secret_version" {
 }
 
 variable "labels" {
+  description = "Etiquetas obligatorias: app, owner, cost_center. env se fija a common y managed_by a terraform."
   type        = map(string)
-  description = "Etiquetas: env, app, owner, cost_center y managed_by (env y managed_by se fijan aquí)."
-  default     = {}
+  default = {
+    app         = "landing-zone"
+    owner       = "equipo-plataforma"
+    cost_center = "0000"
+  }
+  nullable = false
+
+  validation {
+    condition     = alltrue([for k in ["app", "owner", "cost_center"] : contains(keys(var.labels), k)])
+    error_message = "labels debe incluir app, owner y cost_center."
+  }
 }

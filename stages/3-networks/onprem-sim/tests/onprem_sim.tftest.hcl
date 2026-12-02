@@ -37,11 +37,6 @@ override_module {
 
 variables {
   state_bucket = "bucket-de-prueba"
-  labels = {
-    app         = "onprem-sim"
-    owner       = "net-team"
-    cost_center = "cc-net"
-  }
 }
 
 run "red_y_vm_sin_tuneles" {
@@ -212,4 +207,81 @@ run "asn_distintos_por_defecto" {
     condition     = var.onprem_asn != var.hub_asn && var.onprem_asn == 64513 && var.hub_asn == 64514
     error_message = "Por defecto el datacenter usa 64513 y el hub 64514."
   }
+}
+
+# La política OPA (policies/labels.rego) rechaza los recursos sin env, app, owner,
+# cost_center y managed_by = "terraform". Aquí se comprueba, con las etiquetas por
+# defecto, que todos los recursos de la raíz que las aceptan las llevan.
+run "etiquetas_obligatorias" {
+  command = plan
+
+  variables {
+    create_tunnels = true
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_compute_ha_vpn_gateway.onprem.labels[k], "") != ""])
+    error_message = "google_compute_ha_vpn_gateway.onprem debe llevar env, app, owner, cost_center y managed_by."
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_compute_instance.ping.labels[k], "") != ""])
+    error_message = "google_compute_instance.ping debe llevar env, app, owner, cost_center y managed_by."
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_dns_managed_zone.corp.labels[k], "") != ""])
+    error_message = "google_dns_managed_zone.corp debe llevar env, app, owner, cost_center y managed_by."
+  }
+
+  assert {
+    condition = alltrue([
+      for t in google_compute_vpn_tunnel.onprem :
+      alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(t.labels[k], "") != ""])
+    ])
+    error_message = "Los túneles VPN deben llevar env, app, owner, cost_center y managed_by."
+  }
+
+  assert {
+    condition = (
+      google_compute_instance.ping.labels["env"] == "common" &&
+      google_compute_instance.ping.labels["managed_by"] == "terraform" &&
+      google_compute_instance.ping.labels["app"] == "landing-zone" &&
+      google_compute_instance.ping.labels["owner"] == "equipo-plataforma" &&
+      google_compute_instance.ping.labels["cost_center"] == "0000"
+    )
+    error_message = "Con los valores por defecto: env = common, managed_by = terraform y app, owner y cost_center de la variable."
+  }
+}
+
+run "etiquetas_propias_no_pisan_las_fijas" {
+  command = plan
+
+  variables {
+    labels = {
+      app         = "demo"
+      owner       = "equipo-redes"
+      cost_center = "1234"
+      env         = "dev"
+      managed_by  = "manual"
+    }
+  }
+
+  assert {
+    condition     = google_dns_managed_zone.corp.labels["env"] == "common" && google_dns_managed_zone.corp.labels["managed_by"] == "terraform" && google_dns_managed_zone.corp.labels["cost_center"] == "1234"
+    error_message = "env y managed_by se fijan en la raíz; app, owner y cost_center vienen de labels."
+  }
+}
+
+run "labels_sin_cost_center" {
+  command = plan
+
+  variables {
+    labels = {
+      app   = "demo"
+      owner = "equipo-redes"
+    }
+  }
+
+  expect_failures = [var.labels]
 }

@@ -219,3 +219,42 @@ run "asn_publico" {
 
   expect_failures = [var.peer_asn]
 }
+
+# La política OPA (policies/labels.rego) exige env, app, owner, cost_center y
+# managed_by en todo recurso que acepte etiquetas.
+run "etiquetas_en_todos_los_recursos" {
+  command = plan
+
+  variables {
+    peer_gcp_gateway  = null
+    peer_external_ips = ["203.0.113.10", "203.0.113.11"]
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_compute_ha_vpn_gateway.this.labels[k], "") != ""])
+    error_message = "El gateway HA VPN debe llevar las cinco etiquetas."
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_compute_external_vpn_gateway.peer[0].labels[k], "") != ""])
+    error_message = "El gateway externo debe llevar las cinco etiquetas."
+  }
+
+  assert {
+    condition = alltrue([
+      for t in google_compute_vpn_tunnel.this :
+      alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(t.labels[k], "") != ""])
+    ])
+    error_message = "Los túneles deben llevar las cinco etiquetas."
+  }
+
+  assert {
+    condition     = alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(google_network_connectivity_spoke.hybrid[0].labels[k], "") != ""])
+    error_message = "El radio híbrido debe llevar las cinco etiquetas."
+  }
+
+  assert {
+    condition     = google_compute_ha_vpn_gateway.this.labels["managed_by"] == "terraform" && google_compute_ha_vpn_gateway.this.labels["cost_center"] == "cc-net"
+    error_message = "managed_by debe ser terraform y las etiquetas recibidas deben conservarse."
+  }
+}

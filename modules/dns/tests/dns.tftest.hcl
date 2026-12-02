@@ -158,3 +158,25 @@ run "ip_restricted_fuera_de_rango" {
 
   expect_failures = [var.restricted_googleapis_ips]
 }
+
+# La política OPA (policies/labels.rego) exige env, app, owner, cost_center y
+# managed_by en todo recurso que acepte etiquetas.
+run "etiquetas_en_todas_las_zonas" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for z in concat(
+        values(google_dns_managed_zone.env),
+        values(google_dns_managed_zone.peering),
+        [google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis]
+      ) : alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(z.labels[k], "") != ""])
+    ])
+    error_message = "Todas las zonas deben llevar env, app, owner, cost_center y managed_by."
+  }
+
+  assert {
+    condition     = google_dns_managed_zone.env["qa"].labels["env"] == "qa" && google_dns_managed_zone.env["qa"].labels["managed_by"] == "terraform"
+    error_message = "La zona de cada entorno lleva el env de su entorno y managed_by = terraform."
+  }
+}
