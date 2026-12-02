@@ -234,6 +234,7 @@ run "roles_de_sa_tf_networks" {
       "roles/networkconnectivity.hubAdmin",
       "roles/networkconnectivity.spokeAdmin",
       "roles/networkmanagement.admin",
+      "roles/resourcemanager.tagUser",
     ])
     error_message = "Los roles de sa-tf-networks en la organización no coinciden."
   }

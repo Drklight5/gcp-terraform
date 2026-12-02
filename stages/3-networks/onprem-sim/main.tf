@@ -16,6 +16,7 @@ locals {
   # Gateway HA VPN del hub, con el nombre que le da modules/hybrid-connectivity.
   hub_vpn_gateway = "https://www.googleapis.com/compute/v1/projects/${local.project_id}/regions/${local.region}/vpnGateways/banorte-hub-net-vpngw-${local.region}"
 
+  # Dos túneles (uno por interfaz del gateway). Con create_tunnels = false no hay túneles ni sesiones BGP.
   tunnels = var.create_tunnels ? { for i in range(2) : tostring(i) => i } : {}
 }
 

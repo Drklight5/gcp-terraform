@@ -112,6 +112,12 @@ run "dns_corp_local" {
     condition     = google_dns_policy.inbound.enable_inbound_forwarding == true
     error_message = "El reenvío entrante permite que el hub consulte corp.local por la VPN."
   }
+
+  # Cloud DNS rechaza cloud_logging_config en zonas privadas (dns.tf no lo declara); las consultas se registran en la política.
+  assert {
+    condition     = google_dns_policy.inbound.enable_logging == true
+    error_message = "Las consultas de la zona privada se registran en la política de DNS, no en la zona."
+  }
 }
 
 # La IP sale de un data source que depende de la política de reenvío: con la

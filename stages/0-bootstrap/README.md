@@ -101,6 +101,7 @@ Los dos primeros pueden acotarse a la carpeta o proyecto de seguridad cuando `1-
 | `roles/networkconnectivity.hubAdmin` | Crear el hub de NCC con topología STAR. |
 | `roles/networkconnectivity.spokeAdmin` | Crear los radios NCC (VPC y VPN) del hub. |
 | `roles/networkmanagement.admin` | Ejecutar pruebas de conectividad entre recursos. |
+| `roles/resourcemanager.tagUser` | Usar las etiquetas seguras de 1-org en las reglas de las políticas de firewall y en la VM de prueba de prod (`params.resource_manager_tags`). |
 
 ### sa-tf-projects (4-projects)
 | Rol | Motivo |
