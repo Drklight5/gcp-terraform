@@ -1,0 +1,28 @@
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore.
+# No incluir secretos: la llave de la VPN se lee de Secret Manager.
+org_id          = "000000000000"
+seed_project_id = "<proyecto-semilla>"
+state_bucket    = "<bucket-semilla>"
+
+primary_region = "us-central1"
+dr_region      = "us-east4"
+subnet_cidrs = {
+  primary = "10.0.0.0/24"
+  dr      = "10.0.1.0/24"
+}
+
+connectivity_mode = "ncc" # ncc | peering
+bgp_asn           = 64514
+onprem_asn        = 64513
+
+# Opcional: son los valores por defecto. env y managed_by se fijan en la raíz.
+labels = {
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
+  cost_center = "0000"
+}
+
+# Segunda y tercera pasada (ver README de la etapa):
+connect_onprem_sim = false
+# onprem_dns_ip    = "192.168.0.x" # solo si onprem-sim no publica dns_inbound_forwarder_ip
+dns_envs = []
