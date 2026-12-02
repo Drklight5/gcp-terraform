@@ -462,3 +462,81 @@ run "rechaza_cidr_de_apis_de_google_invalido" {
 
   expect_failures = [var.google_apis_cidrs]
 }
+
+# Con las etiquetas de 1-org (tag_value_ids) el módulo no crea llave ni valores y
+# las reglas apuntan a esos IDs.
+run "etiquetas_existentes_no_se_crean" {
+  command = plan
+
+  variables {
+    existing_tag_value_ids = {
+      web   = "tagValues/1001"
+      app   = "tagValues/1002"
+      db    = "tagValues/1003"
+      admin = "tagValues/1004"
+    }
+    enable_hierarchical_policy = true
+    iap_target_tags            = ["admin"]
+    enable_network_policy      = true
+    project_id                 = "banorte-test-project"
+    network_id                 = "projects/banorte-test-project/global/networks/banorte-dev-net-vpc"
+    network_rules = {
+      web-a-app = {
+        priority    = 1000
+        source_tags = ["web"]
+        target_tags = ["app"]
+        ports       = ["8080"]
+      }
+    }
+  }
+
+  assert {
+    condition     = length(google_tags_tag_key.this) == 0 && length(google_tags_tag_value.this) == 0
+    error_message = "Con existing_tag_value_ids no debe crear la llave ni los valores."
+  }
+
+  assert {
+    condition     = output.tag_key_id == null && output.tag_value_ids["web"] == "tagValues/1001"
+    error_message = "tag_value_ids debe devolver los IDs existentes y tag_key_id null."
+  }
+
+  assert {
+    condition     = [for t in google_compute_firewall_policy_rule.hierarchical["allow-iap-admin"].target_secure_tags : t.name] == ["tagValues/1004"]
+    error_message = "La regla jerárquica debe apuntar al ID existente de admin."
+  }
+
+  assert {
+    condition = (
+      [for t in google_compute_network_firewall_policy_rule.this["web-a-app"].match[0].src_secure_tags : t.name] == ["tagValues/1001"] &&
+      [for t in google_compute_network_firewall_policy_rule.this["web-a-app"].target_secure_tags : t.name] == ["tagValues/1002"]
+    )
+    error_message = "La regla de red debe apuntar a los IDs existentes de web y app."
+  }
+}
+
+run "rechaza_etiquetas_existentes_incompletas" {
+  command = plan
+
+  variables {
+    existing_tag_value_ids = {
+      web = "tagValues/1001"
+    }
+  }
+
+  expect_failures = [var.existing_tag_value_ids]
+}
+
+run "rechaza_etiquetas_existentes_con_formato_invalido" {
+  command = plan
+
+  variables {
+    existing_tag_value_ids = {
+      web   = "tagValues/1001"
+      app   = "tagValues/1002"
+      db    = "tagValues/1003"
+      admin = "admin"
+    }
+  }
+
+  expect_failures = [var.existing_tag_value_ids]
+}

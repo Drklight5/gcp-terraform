@@ -5,6 +5,7 @@ Etiquetas seguras (secure tags) para firewall: una llave con `purpose = "GCE_FIR
 Opcionalmente (`enable_hierarchical_policy`, `enable_network_policy`, ambas `false` por defecto) crea además las políticas de firewall que usan estas etiquetas. Sin activarlas, el módulo solo crea las etiquetas, como lo usa 1-org.
 
 - Nombre de la llave: `banorte-<entorno>-<dominio>-fw`.
+- Con `existing_tag_value_ids` (por ejemplo `tag_value_ids` de 1-org) el módulo **no crea** la llave ni los valores: las políticas usan esos IDs. Así lo usan el hub y los entornos de 3-networks; `tag_key_id` y `tag_key_namespaced_name` salen `null`. La llave pasó a tener `count` (con un `moved`), así que 1-org no la recrea.
 - Con `network = "<proyecto>/<vpc>"` la etiqueta solo sirve en esa VPC; sin `network` sirve en todas las VPC de la organización (`organization = "auto"`).
 - `network` (o su ausencia) **no se puede cambiar** después de crear la llave.
 - Para asignar un valor a una VM se necesita `roles/resourcemanager.tagUser` sobre el valor y sobre la VM; el módulo no lo otorga.
@@ -117,6 +118,7 @@ No modules.
 | <a name="input_enable_hierarchical_policy"></a> [enable\_hierarchical\_policy](#input\_enable\_hierarchical\_policy) | Crea la política de firewall jerárquica y la asocia a la organización. Requiere parent = organizations/<número> y una llave de etiqueta de toda la organización (network = null). | `bool` | `false` | no |
 | <a name="input_enable_network_policy"></a> [enable\_network\_policy](#input\_enable\_network\_policy) | Crea la política de firewall de red de la VPC, sus reglas y su asociación. Requiere project\_id y network\_id. | `bool` | `false` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Entorno: dev, qa, prod, common (recursos compartidos) o bootstrap (etapa 0). | `string` | n/a | yes |
+| <a name="input_existing_tag_value_ids"></a> [existing\_tag\_value\_ids](#input\_existing\_tag\_value\_ids) | IDs de valores de etiqueta que ya existen (tagValues/<número>), por nombre corto: por ejemplo tag\_value\_ids de 1-org. Con valor, el módulo no crea la llave ni los valores y las políticas usan estos IDs. null = los crea. | `map(string)` | `null` | no |
 | <a name="input_google_apis_cidrs"></a> [google\_apis\_cidrs](#input\_google\_apis\_cidrs) | CIDRs de las APIs de Google a los que la política de red permite salida por 443 (Private Google Access). Por defecto restricted.googleapis.com (199.36.153.4/30). Vacío = no se crea la regla y la negación final bloquea las APIs. | `list(string)` | <pre>[<br/>  "199.36.153.4/30"<br/>]</pre> | no |
 | <a name="input_health_check_ports"></a> [health\_check\_ports](#input\_health\_check\_ports) | Puertos TCP que pueden consultar los health checks de Google (35.191.0.0/16 y 130.211.0.0/22). | `list(string)` | <pre>[<br/>  "80",<br/>  "443"<br/>]</pre> | no |
 | <a name="input_hierarchical_default_action"></a> [hierarchical\_default\_action](#input\_hierarchical\_default\_action) | Acción de la regla final de entrada de la política jerárquica: deny (por defecto) o goto\_next. Con deny, ninguna regla de la política de red de la VPC puede permitir la entrada; usa goto\_next para delegarla. | `string` | `"deny"` | no |
@@ -138,8 +140,8 @@ No modules.
 | ---- | ----------- |
 | <a name="output_hierarchical_policy_id"></a> [hierarchical\_policy\_id](#output\_hierarchical\_policy\_id) | ID de la política jerárquica (organizations/<número>/firewallPolicies/<id>); null si enable\_hierarchical\_policy = false. |
 | <a name="output_network_policy_id"></a> [network\_policy\_id](#output\_network\_policy\_id) | ID de la política de red de la VPC; null si enable\_network\_policy = false. |
-| <a name="output_tag_key_id"></a> [tag\_key\_id](#output\_tag\_key\_id) | ID de la llave de etiqueta (tagKeys/<número>). |
-| <a name="output_tag_key_namespaced_name"></a> [tag\_key\_namespaced\_name](#output\_tag\_key\_namespaced\_name) | Nombre con espacio de nombres de la llave (<padre>/<nombre>). |
-| <a name="output_tag_value_ids"></a> [tag\_value\_ids](#output\_tag\_value\_ids) | IDs de los valores (tagValues/<número>), por nombre corto. |
-| <a name="output_tag_value_namespaced_names"></a> [tag\_value\_namespaced\_names](#output\_tag\_value\_namespaced\_names) | Nombres con espacio de nombres de los valores (<padre>/<llave>/<valor>), por nombre corto. |
+| <a name="output_tag_key_id"></a> [tag\_key\_id](#output\_tag\_key\_id) | ID de la llave de etiqueta (tagKeys/<número>); null si se usan existing\_tag\_value\_ids. |
+| <a name="output_tag_key_namespaced_name"></a> [tag\_key\_namespaced\_name](#output\_tag\_key\_namespaced\_name) | Nombre con espacio de nombres de la llave (<padre>/<nombre>); null si se usan existing\_tag\_value\_ids. |
+| <a name="output_tag_value_ids"></a> [tag\_value\_ids](#output\_tag\_value\_ids) | IDs de los valores (tagValues/<número>), por nombre corto: los creados o los de existing\_tag\_value\_ids. |
+| <a name="output_tag_value_namespaced_names"></a> [tag\_value\_namespaced\_names](#output\_tag\_value\_namespaced\_names) | Nombres con espacio de nombres de los valores (<padre>/<llave>/<valor>), por nombre corto; vacío si se usan existing\_tag\_value\_ids. |
 <!-- END_TF_DOCS -->
