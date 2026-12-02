@@ -1,7 +1,7 @@
 name: apply
 
-# merge a main    -> aplica las etapas modificadas (1-org y 2-security con el
-#                    entorno org; el resto en dev).
+# merge a main    -> aplica las etapas modificadas (1-org, 2-security y
+#                    4-projects con el entorno org; el resto en dev).
 # ejecución manual -> promueve una etapa a qa o prod.
 # Orden, entornos y aprobaciones: README.md de esta carpeta.
 on:
@@ -14,7 +14,7 @@ on:
         description: Etapa a promover
         required: true
         type: choice
-        options: [3-networks, 4-projects, 5-workloads]
+        options: [3-networks, 5-workloads]
       entorno:
         description: Entorno destino
         required: true
@@ -233,18 +233,17 @@ jobs:
     needs: [detect, org, security, hub, onprem-sim, networks, connectivity]
     if: >-
       ${{ !failure() && !cancelled() &&
-      contains(fromJSON(needs.detect.outputs.selected || '[]'), format('4-projects/{0}', needs.detect.outputs.environment)) }}
+      contains(fromJSON(needs.detect.outputs.selected || '[]'), '4-projects') }}
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/apply-root.yml
     secrets: inherit
     with:
-      root: 4-projects/${{ needs.detect.outputs.environment }}
-      dir: stages/4-projects/envs/${{ needs.detect.outputs.environment }}
+      root: 4-projects
+      dir: stages/4-projects
       sa_var: SA_TF_PROJECTS
-      github_environment: ${{ needs.detect.outputs.environment }}
-      tf_environment: ${{ needs.detect.outputs.environment }}
+      github_environment: org
 
   workloads:
     name: 5-workloads

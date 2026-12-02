@@ -17,16 +17,16 @@ Cada job se autentica con Workload Identity Federation como la cuenta de su etap
 
 | Raíz | Al hacer merge a `main` | Al promover (manual) |
 |---|---|---|
-| `1-org`, `2-security` | Entorno `org`, si cambió | No se promueven |
+| `1-org`, `2-security`, `4-projects` | Entorno `org`, si cambió | No se promueven |
 | `3-networks/hub` | Entorno `dev`, si cambió | Con `etapa = 3-networks`: entorno destino |
 | `3-networks/onprem-sim` | Entorno `dev`, si cambió y `ENABLE_ONPREM_SIM = true` | No se aplica |
-| `<etapa>/envs/<entorno>` (3 a 5) | Solo `envs/dev` modificados, entorno `dev` | `envs/qa` o `envs/prod` de la etapa elegida |
+| `<etapa>/envs/<entorno>` (3 y 5) | Solo `envs/dev` modificados, entorno `dev` | `envs/qa` o `envs/prod` de la etapa elegida |
 
 Una raíz cuenta como modificada si cambian sus archivos, los comunes de su etapa o un módulo que usa. Las raíces sin recursos se omiten.
 
 ### Backend en cada raíz
 
-Terraform solo lee los `.tf` de la carpeta donde se ejecuta. Cada raíz declara su propio `backend.tf`: `1-org`, `2-security`, cada `envs/<entorno>` de las etapas 3 a 5, `hub` y `onprem-sim`. El `backend.tf` de la carpeta de la etapa no lo heredan sus subcarpetas.
+Terraform solo lee los `.tf` de la carpeta donde se ejecuta. Cada raíz declara su propio `backend.tf`: `1-org`, `2-security`, `4-projects`, cada `envs/<entorno>` de las etapas 3 y 5, `hub` y `onprem-sim`. El `backend.tf` de la carpeta de la etapa no lo heredan sus subcarpetas.
 
 ```hcl
 terraform {
@@ -52,13 +52,13 @@ En GitHub: **Actions → apply → Run workflow**, sobre `main`. O con la CLI:
 gh workflow run apply.yml -f etapa=3-networks -f entorno=qa
 ```
 
-Se promueve una etapa por ejecución, con el código actual de `main`. El workflow no obliga a pasar por qa antes de prod ni a respetar el orden entre ejecuciones: hazlo de 3 a 5, primero en qa y después en prod.
+Se promueve una etapa por ejecución, con el código actual de `main`. El workflow no obliga a pasar por qa antes de prod ni a respetar el orden entre ejecuciones: hazlo con 3 y 5 (la 4 no se promueve), primero en qa y después en prod.
 
 ## Aprobaciones
 
 - Un entorno de GitHub **se conforma con la aprobación de uno de los revisores listados**, aunque haya varios.
 - **Las dos aprobaciones de prod** salen de las **2 aprobaciones del PR** (ruleset de `main`) **más la del entorno `prod`**: dos personas aprueban el cambio antes del merge y, al promoverlo, un revisor del entorno `prod` autoriza la ejecución.
-- `org` exige revisores: ningún cambio de `1-org` o `2-security` se aplica sin esa aprobación.
+- `org` exige revisores: ningún cambio de `1-org`, `2-security` o `4-projects` se aplica sin esa aprobación.
 
 Ten en cuenta:
 

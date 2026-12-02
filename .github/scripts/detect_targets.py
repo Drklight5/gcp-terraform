@@ -22,7 +22,7 @@ STAGES = {
     "1-org": ("SA_TF_ORG", False),
     "2-security": ("SA_TF_SECURITY", False),
     "3-networks": ("SA_TF_NETWORKS", True),
-    "4-projects": ("SA_TF_PROJECTS", True),
+    "4-projects": ("SA_TF_PROJECTS", False),
     "5-workloads": ("SA_TF_WORKLOAD", True),
 }
 ENVIRONMENTS = ("dev", "qa", "prod")
