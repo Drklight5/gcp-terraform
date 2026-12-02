@@ -1,13 +1,22 @@
-# Copiar a terraform.tfvars y completar. No incluir secretos: se leen de Secret Manager.
-org_id          = "000000000000"
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore.
+state_bucket    = "banorte-bootstrap-seed-tfstate" # salida tfstate_bucket de 0-bootstrap
 billing_account = "000000-000000-000000"
-environment     = "dev"            # dev | qa | prod
-primary_region  = "us-central1"
-dr_region       = "us-east4"
+
+primary_region = "us-central1" # us-central1 | us-east4
+
+# env y managed_by los fija la etapa por proyecto.
 labels = {
-  env        = "dev"
-  app        = "landing-zone"
-  owner      = "equipo-plataforma"
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
   cost_center = "0000"
-  managed_by = "terraform"
 }
+
+# Sufijo opcional si un ID banorte-* ya está tomado (los IDs son globales).
+# project_id_suffix = "a1b2"
+
+deletion_policy = "PREVENT" # PREVENT | ABANDON | DELETE
+
+# Presupuesto opcional por proyecto de servicio.
+enable_budget   = false
+budget_amount   = 1000
+budget_currency = "MXN"
