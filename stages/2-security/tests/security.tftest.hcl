@@ -135,10 +135,11 @@ run "secretos_base_sin_versiones" {
 
   assert {
     condition = jsonencode(module.secrets.secret_names) == jsonencode({
-      "api-key"         = "banorte-common-sec-api-key"
-      "db-password"     = "banorte-common-sec-db-password"
-      "jwt-signing-key" = "banorte-common-sec-jwt-signing-key"
-      "tls-private-key" = "banorte-common-sec-tls-private-key"
+      "api-key"           = "banorte-common-sec-api-key"
+      "db-password"       = "banorte-common-sec-db-password"
+      "jwt-signing-key"   = "banorte-common-sec-jwt-signing-key"
+      "tls-private-key"   = "banorte-common-sec-tls-private-key"
+      "vpn-shared-secret" = "banorte-common-sec-vpn-shared-secret"
     })
     error_message = "Los secretos base no son los esperados."
   }
@@ -278,5 +279,32 @@ run "espera_tras_crear_el_agente_de_secret_manager" {
   assert {
     condition     = time_sleep.secretmanager_identity.create_duration == "90s"
     error_message = "Debe esperarse a que IAM vea el agente de servicio antes de darle permiso sobre las llaves."
+  }
+}
+
+run "secreto_de_la_vpn_legible_por_sa_tf_networks" {
+  command = plan
+
+  assert {
+    condition     = length(local.secrets["vpn-shared-secret"].iam_members) == 1 && local.secrets["vpn-shared-secret"].iam_members[0].role == "roles/secretmanager.secretAccessor"
+    error_message = "El secreto de la VPN debe poder leerse con secretAccessor."
+  }
+
+  assert {
+    condition     = local.secrets["vpn-shared-secret"].iam_members[0].member == "serviceAccount:sa-tf-networks@terraform-bnt.iam.gserviceaccount.com"
+    error_message = "Solo sa-tf-networks (etapa 3) debe leer el secreto de la VPN."
+  }
+}
+
+run "sin_secreto_de_la_vpn" {
+  command = plan
+
+  variables {
+    create_vpn_secret = false
+  }
+
+  assert {
+    condition     = !contains(keys(local.secrets), "vpn-shared-secret") && length(local.secrets) == 4
+    error_message = "create_vpn_secret = false debe omitir el secreto de la VPN."
   }
 }

@@ -25,6 +25,21 @@ resource "google_kms_crypto_key_iam_member" "secretmanager" {
   depends_on = [time_sleep.secretmanager_identity]
 }
 
+locals {
+  # Secreto de la VPN hacia el datacenter (etapa 3): solo el contenedor, el valor
+  # se carga fuera de Terraform. sa-tf-networks puede leerlo.
+  vpn_secret = {
+    for name in(var.create_vpn_secret ? ["vpn-shared-secret"] : []) : name => {
+      iam_members = [{
+        role   = "roles/secretmanager.secretAccessor"
+        member = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["networks"]}"
+      }]
+    }
+  }
+
+  secrets = merge(var.secrets, local.vpn_secret)
+}
+
 # Solo los contenedores: los valores se cargan fuera de Terraform.
 module "secrets" {
   source = "../../modules/secrets"
@@ -37,7 +52,7 @@ module "secrets" {
     for region in keys(local.regions) : region => google_kms_crypto_key.this["${region}/secrets"].id
   }
 
-  secrets             = var.secrets
+  secrets             = local.secrets
   deletion_protection = var.secrets_deletion_protection
   labels              = local.labels
 

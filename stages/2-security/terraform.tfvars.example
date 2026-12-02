@@ -21,6 +21,8 @@ protection_level = "SOFTWARE"
 
 # Secretos base (sin valores). Por defecto: db-password, api-key, jwt-signing-key y tls-private-key.
 # secrets = { "db-password" = {}, "api-key" = {} }
+# Secreto de la clave compartida de la VPN (lo lee la etapa 3). Sin valor: se carga con gcloud.
+create_vpn_secret           = true
 secrets_deletion_protection = true
 
 # Perímetro de prod: dry run. Agrega aquí los números de los proyectos de prod en la fase 5.
