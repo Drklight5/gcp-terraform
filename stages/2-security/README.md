@@ -39,7 +39,7 @@ Bóveda de Backup and DR `banorte-common-bkp-vault` en el proyecto de respaldos,
 
 ### Clave compartida de la VPN
 
-`vpn-shared-secret` es la clave compartida del túnel VPN hacia el datacenter. La etapa 3 la lee de Secret Manager: aquí solo se crea el contenedor y se da `secretAccessor` a `sa-tf-networks` (se omite con `create_vpn_secret = false`). El valor se carga **a mano**, después de aplicar esta etapa y antes de la etapa 3:
+`vpn-shared-secret` es la clave compartida del túnel VPN hacia el datacenter. La etapa 3 la lee de Secret Manager: aquí solo se crea el contenedor y se dan `secretAccessor` y `viewer` a `sa-tf-networks` solo sobre ese secreto (`viewer` aporta `versions.get`, que el recurso efímero necesita además de `versions.access`; se omite con `create_vpn_secret = false`). El valor se carga **a mano**, después de aplicar esta etapa y antes de la etapa 3:
 
 ```bash
 openssl rand -base64 32 | gcloud secrets versions add banorte-common-sec-vpn-shared-secret --project=<proyecto-de-seguridad> --data-file=-
