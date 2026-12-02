@@ -160,3 +160,10 @@ variable "iam_groups" {
     error_message = "Los correos deben tener el formato nombre@dominio."
   }
 }
+
+variable "enable_shared_vpc_host" {
+  description = "Habilita Shared VPC en el proyecto host (banorte-common-lab con single; los tres net-spoke con full) y permite a sa-tf-projects otorgar, solo sobre el host, los roles de Shared VPC. Va en 1-org porque GCP no deja deshabilitar un host con proyectos de servicio adjuntos y la etapa 3 se apaga."
+  type        = bool
+  default     = true
+  nullable    = false
+}

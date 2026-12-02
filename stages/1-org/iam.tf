@@ -140,3 +140,30 @@ resource "google_project_iam_member" "tf_security_identity" {
   role    = "roles/serviceusage.serviceUsageConsumer" # Crear el agente de servicio de Secret Manager (CMEK).
   member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["security"]}"
 }
+
+# Shared VPC: el proyecto host se habilita aquí (y no en 3-networks) porque la etapa 3
+# se apaga y GCP no deja deshabilitar un host con proyectos de servicio adjuntos.
+resource "google_compute_shared_vpc_host_project" "this" {
+  for_each = var.enable_shared_vpc_host ? local.host_project_keys : toset([])
+
+  project = module.projects[each.key].project_id
+}
+
+# 4-projects otorga sobre el host los roles de red, de GKE y de KMS a los agentes del
+# proyecto de servicio. La condición limita lo que sa-tf-projects puede conceder. El rol
+# de KMS a nivel proyecto cubre todas las llaves del host: aceptable en el laboratorio.
+resource "google_project_iam_member" "projects_host_iam" {
+  for_each = var.enable_shared_vpc_host ? local.host_project_keys : toset([])
+
+  project = module.projects[each.key].project_id
+  role    = "roles/resourcemanager.projectIamAdmin"
+  member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["projects"]}"
+
+  condition {
+    title       = "solo-roles-de-shared-vpc"
+    description = "4-projects solo puede otorgar los roles que necesita el proyecto de servicio."
+    expression  = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/compute.networkUser', 'roles/container.hostServiceAgentUser', 'roles/cloudkms.cryptoKeyEncrypterDecrypter'])"
+  }
+
+  depends_on = [google_compute_shared_vpc_host_project.this]
+}

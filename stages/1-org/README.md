@@ -7,7 +7,7 @@ Estructura de la organización, políticas, proyectos comunes, auditoría e IAM 
 - **Carpetas** `common`, `dev`, `qa` y `prod` (con protección contra borrado).
 - **Proyectos** con `project-factory`, sin red `default` y con `deletion_policy = PREVENT`. La disposición se elige con `project_layout`:
 
-  - `single` (**por defecto**, pensado para el laboratorio): un solo proyecto, `banorte-common-lab`, en la carpeta `common`, con las APIs de todos. La cuenta de facturación limita los proyectos vinculados (5), así que se usa uno. Sin aislamiento entre entornos ni Shared VPC (un proyecto no puede ser host y servicio de sí mismo): en la etapa 3 el hub y los spokes serían redes VPC dentro del mismo proyecto. Los desarrolladores (`grp-devs`) reciben sus roles también en ese proyecto.
+  - `single` (**por defecto**, pensado para el laboratorio): un solo proyecto, `banorte-common-lab`, en la carpeta `common`, con las APIs de todos. La cuenta de facturación limita los proyectos vinculados (5), así que se usa uno. Sin aislamiento entre entornos: en la etapa 3 el hub y los spokes son redes VPC dentro del mismo proyecto, que además es el **host de Shared VPC**; los servicios van en `banorte-common-lab-app`, que crea 4-projects. Los desarrolladores (`grp-devs`) reciben sus roles también en ese proyecto.
   - `full`: siete proyectos.
 
     | Clave | ID | Carpeta |
@@ -59,6 +59,20 @@ Estructura de la organización, políticas, proyectos comunes, auditoría e IAM 
 | `grp-billing-admins` | organización | `billing.viewer`. `billing.admin` sobre la cuenta se otorga en `0-bootstrap` (`billing_admin_members`) |
 
 Las claves de los recursos no contienen correos, pero el ID de cada binding sí aparece en los mensajes de refresco de Terraform: los logs del CI deben pasar por `.github/scripts/mask.py`.
+
+## Shared VPC
+
+| Proyecto | Papel | Lo crea |
+|---|---|---|
+| `terraform-bnt` | Semilla: estado, WIF y cuentas del pipeline | 0-bootstrap |
+| `banorte-common-lab` | **Host de Shared VPC** (con `single`; con `full`, los tres `banorte-<env>-net-spoke`) | 1-org |
+| `banorte-common-lab-app` | Proyecto de servicio: GKE, VM, Cloud Run, Cloud SQL… | 4-projects |
+
+- `enable_shared_vpc_host` (por defecto `true`) crea `google_compute_shared_vpc_host_project` aquí y no en 3-networks: la etapa 3 se apaga y GCP no deja deshabilitar un host con proyectos de servicio adjuntos.
+- Los proyectos host tienen `container.googleapis.com` activa (GKE en Shared VPC lo exige también en el host).
+- `sa-tf-projects` recibe `roles/resourcemanager.projectIamAdmin` **sobre el host, con condición**: solo puede otorgar `roles/compute.networkUser`, `roles/container.hostServiceAgentUser` y `roles/cloudkms.cryptoKeyEncrypterDecrypter`. 4-projects los da a los agentes del proyecto de servicio. El permiso de KMS a nivel proyecto cubre todas las llaves del host; para el laboratorio es aceptable.
+- Salida `shared_vpc_host_project_ids` (`dev`, `qa`, `prod`): proyecto host de cada entorno. La carpeta del proyecto de servicio es `folder_ids["common"]`.
+- Al aplicar en el pipeline, el plan solo debe **agregar** el host, la API y el permiso; si propone reemplazar `banorte-common-lab` o una carpeta, no se aprueba.
 
 ## Permisos de sa-tf-security (para 2-security)
 

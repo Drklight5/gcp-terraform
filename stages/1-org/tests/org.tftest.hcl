@@ -29,6 +29,7 @@ override_data {
       seed_project_id = "terraform-bnt"
       service_accounts = {
         security = "sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
+        projects = "sa-tf-projects@terraform-bnt.iam.gserviceaccount.com"
       }
     }
   }
@@ -428,5 +429,79 @@ run "permisos_de_sa_tf_security_en_modo_completo" {
   assert {
     condition     = google_project_iam_member.tf_security_backup.project == "banorte-common-backup" && google_project_iam_member.tf_security_identity.project == "banorte-common-security"
     error_message = "En el modo completo los permisos van en sus proyectos propios."
+  }
+}
+
+run "shared_vpc_host_en_modo_unico" {
+  command = apply
+
+  assert {
+    condition     = toset(keys(google_compute_shared_vpc_host_project.this)) == toset(["common_lab"]) && google_compute_shared_vpc_host_project.this["common_lab"].project == "banorte-common-lab"
+    error_message = "En single el host debe ser banorte-common-lab."
+  }
+
+  assert {
+    condition     = toset(keys(output.shared_vpc_host_project_ids)) == toset(["dev", "qa", "prod"]) && alltrue([for e, id in output.shared_vpc_host_project_ids : id == "banorte-common-lab"])
+    error_message = "shared_vpc_host_project_ids debe apuntar a banorte-common-lab en dev, qa y prod."
+  }
+
+  assert {
+    condition     = contains(module.projects["common_lab"].enabled_apis, "container.googleapis.com")
+    error_message = "El host necesita container.googleapis.com."
+  }
+}
+
+run "shared_vpc_host_en_modo_completo" {
+  command = apply
+
+  variables {
+    project_layout = "full"
+  }
+
+  assert {
+    condition     = toset(keys(google_compute_shared_vpc_host_project.this)) == toset(["dev_net_spoke", "qa_net_spoke", "prod_net_spoke"])
+    error_message = "En full los hosts deben ser los tres net-spoke."
+  }
+
+  assert {
+    condition     = output.shared_vpc_host_project_ids == { dev = "banorte-dev-net-spoke", qa = "banorte-qa-net-spoke", prod = "banorte-prod-net-spoke" }
+    error_message = "Cada entorno debe tener su net-spoke como host."
+  }
+
+  assert {
+    condition = alltrue([
+      for k in ["dev_net_spoke", "qa_net_spoke", "prod_net_spoke"] : contains(module.projects[k].enabled_apis, "container.googleapis.com")
+    ]) && !contains(module.projects["common_net_hub"].enabled_apis, "container.googleapis.com")
+    error_message = "container.googleapis.com solo en los net-spoke."
+  }
+}
+
+run "sin_shared_vpc_host" {
+  command = apply
+
+  variables {
+    enable_shared_vpc_host = false
+  }
+
+  assert {
+    condition     = length(google_compute_shared_vpc_host_project.this) == 0 && length(google_project_iam_member.projects_host_iam) == 0
+    error_message = "Con enable_shared_vpc_host = false no debe crearse host ni permiso."
+  }
+}
+
+run "permiso_acotado_de_sa_tf_projects" {
+  command = apply
+
+  assert {
+    condition     = google_project_iam_member.projects_host_iam["common_lab"].role == "roles/resourcemanager.projectIamAdmin" && google_project_iam_member.projects_host_iam["common_lab"].member == "serviceAccount:sa-tf-projects@terraform-bnt.iam.gserviceaccount.com"
+    error_message = "sa-tf-projects debe recibir projectIamAdmin sobre el host."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in ["roles/compute.networkUser", "roles/container.hostServiceAgentUser", "roles/cloudkms.cryptoKeyEncrypterDecrypter"] :
+      strcontains(google_project_iam_member.projects_host_iam["common_lab"].condition[0].expression, "'${r}'")
+    ]) && strcontains(google_project_iam_member.projects_host_iam["common_lab"].condition[0].expression, "hasOnly(")
+    error_message = "La condición debe limitar a los tres roles de Shared VPC."
   }
 }
