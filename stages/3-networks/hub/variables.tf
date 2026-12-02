@@ -156,7 +156,7 @@ variable "onprem_dns_ip" {
 variable "dns_envs" {
   type        = list(string)
   description = "Entornos cuya VPC ya existe y recibe zonas privadas y de peering (tercera pasada). Cada uno se lee del estado de 3-networks/<entorno>."
-  default     = []
+  default     = ["dev", "prod"]
   validation {
     condition     = alltrue([for e in var.dns_envs : contains(["dev", "qa", "prod"], e)])
     error_message = "dns_envs solo admite dev, qa y prod."

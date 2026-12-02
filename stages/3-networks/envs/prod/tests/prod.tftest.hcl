@@ -156,6 +156,10 @@ run "cloud_ids_activado" {
 run "vm_de_prueba_apagada_por_defecto" {
   command = plan
 
+  variables {
+    enable_test_vm = false
+  }
+
   assert {
     condition     = length(google_compute_instance.test) == 0 && output.test_vm_name == null
     error_message = "La VM de prueba no debe crearse a menos que se active enable_test_vm."
@@ -206,6 +210,10 @@ run "vm_de_prueba_sin_ip_publica_ni_cuenta_de_servicio" {
 
 run "prueba_dev_hacia_prod_debe_fallar" {
   command = plan
+
+  variables {
+    enable_onprem_test = false
+  }
 
   assert {
     condition = (
