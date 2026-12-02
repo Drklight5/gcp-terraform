@@ -73,6 +73,7 @@ Todos se otorgan a nivel organización, salvo que se indique otra cosa.
 | `roles/billing.user` (cuenta de facturación) | Vincular esos proyectos a la cuenta de facturación. |
 | `roles/logging.configWriter` | Crear el sink de auditoría de la organización. |
 | `roles/resourcemanager.tagAdmin` | Crear las llaves y valores de las etiquetas seguras de firewall. |
+| `roles/compute.xpnAdmin` | Habilitar el proyecto host de Shared VPC (`google_compute_shared_vpc_host_project`); `organizationAdmin` no incluye `compute.organizations.enableXpnHost`. |
 | `roles/resourcemanager.organizationAdmin` | Modificar el IAM de la organización para los grupos. |
 
 > **Riesgo:** con `organizationAdmin`, `sa-tf-org` puede otorgarse cualquier rol, y hoy cualquier workflow del repositorio puede suplantarla. Quien pueda subir una rama puede llegar a controlar la organización. Pendiente: restringir esa suplantación a la rama principal o a un entorno de GitHub.

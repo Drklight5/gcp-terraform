@@ -19,6 +19,8 @@ locals {
       "roles/resourcemanager.projectCreator",
       "roles/logging.configWriter",
       "roles/resourcemanager.tagAdmin",
+      # Habilitar el proyecto host de Shared VPC (compute.organizations.enableXpnHost).
+      "roles/compute.xpnAdmin",
       # Permite modificar el IAM de la organización: es el rol más sensible.
       "roles/resourcemanager.organizationAdmin",
     ]
