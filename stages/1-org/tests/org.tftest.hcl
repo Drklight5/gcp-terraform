@@ -27,6 +27,9 @@ override_data {
   values = {
     outputs = {
       seed_project_id = "terraform-bnt"
+      service_accounts = {
+        security = "sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
+      }
     }
   }
 }
@@ -399,4 +402,31 @@ run "rechaza_disposicion_invalida" {
   }
 
   expect_failures = [var.project_layout]
+}
+
+run "permisos_de_sa_tf_security" {
+  command = plan
+
+  assert {
+    condition     = google_project_iam_member.tf_security_backup.role == "roles/backupdr.admin" && google_project_iam_member.tf_security_backup.member == "serviceAccount:sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
+    error_message = "sa-tf-security debe administrar la bóveda de respaldos en el proyecto de respaldos."
+  }
+
+  assert {
+    condition     = google_project_iam_member.tf_security_identity.role == "roles/serviceusage.serviceUsageConsumer" && google_project_iam_member.tf_security_identity.project == "banorte-common-lab"
+    error_message = "sa-tf-security debe poder crear agentes de servicio en el proyecto de seguridad."
+  }
+}
+
+run "permisos_de_sa_tf_security_en_modo_completo" {
+  command = plan
+
+  variables {
+    project_layout = "full"
+  }
+
+  assert {
+    condition     = google_project_iam_member.tf_security_backup.project == "banorte-common-backup" && google_project_iam_member.tf_security_identity.project == "banorte-common-security"
+    error_message = "En el modo completo los permisos van en sus proyectos propios."
+  }
 }
