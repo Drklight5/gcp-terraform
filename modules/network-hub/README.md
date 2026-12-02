@@ -2,6 +2,8 @@
 
 VPC hub central compartida con subredes y conectividad hacia los spokes.
 
+Los Cloud Routers del hub llevan ASN BGP (`bgp_asn`, por defecto 64514), necesario para las sesiones de `hybrid-connectivity`. Debe ser distinto del ASN del datacenter (`peer_asn`; 64513 en `onprem-sim`).
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
@@ -35,6 +37,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
+| <a name="input_bgp_asn"></a> [bgp\_asn](#input\_bgp\_asn) | ASN BGP de los Cloud Routers del hub. Solo ASN privados (64512-65534 o 4200000000-4294967294); debe ser distinto al del datacenter. | `number` | `64514` | no |
 | <a name="input_connectivity_mode"></a> [connectivity\_mode](#input\_connectivity\_mode) | Modo de conectividad entre hub y spokes: 'ncc' o 'peering'. | `string` | `"ncc"` | no |
 | <a name="input_dr_region"></a> [dr\_region](#input\_dr\_region) | Región de DR (us-east4). | `string` | `"us-east4"` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Nombre del entorno (siempre 'hub'). | `string` | `"hub"` | no |

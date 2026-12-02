@@ -1,0 +1,10 @@
+# Copiar a terraform.tfvars y completar. No incluir secretos: la llave de la VPN se lee de Secret Manager.
+state_bucket   = "<bucket-semilla>"
+primary_region = "us-central1"
+labels = {
+  app         = "onprem-sim"
+  owner       = "equipo-redes"
+  cost_center = "0000"
+}
+# Pon create_tunnels = true cuando el hub ya tenga su gateway (ver README).
+create_tunnels = false
