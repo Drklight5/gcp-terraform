@@ -9,14 +9,20 @@ output "network_id" {
 }
 
 output "subnets" {
-  description = "Map de subredes: id, name, region, cidr."
+  description = "Map de subredes por clave: app, gke y, si hay DR, dr."
   value = merge(
     {
-      primary = {
-        id     = google_compute_subnetwork.primary.id
-        name   = google_compute_subnetwork.primary.name
-        region = google_compute_subnetwork.primary.region
-        cidr   = google_compute_subnetwork.primary.ip_cidr_range
+      app = {
+        id     = google_compute_subnetwork.app.id
+        name   = google_compute_subnetwork.app.name
+        region = google_compute_subnetwork.app.region
+        cidr   = google_compute_subnetwork.app.ip_cidr_range
+      }
+      gke = {
+        id     = google_compute_subnetwork.gke.id
+        name   = google_compute_subnetwork.gke.name
+        region = google_compute_subnetwork.gke.region
+        cidr   = google_compute_subnetwork.gke.ip_cidr_range
       }
     },
     var.subnet_cidrs.dr != null ? {

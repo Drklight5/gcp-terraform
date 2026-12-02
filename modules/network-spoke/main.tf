@@ -19,6 +19,9 @@ locals {
     ],
     var.subnet_cidrs.dr != null ? [var.subnet_cidrs.dr] : []
   )
+
+  managed_services_address       = split("/", var.subnet_cidrs.managed_services)[0]
+  managed_services_prefix_length = tonumber(split("/", var.subnet_cidrs.managed_services)[1])
 }
 
 resource "google_compute_network" "spoke" {
@@ -26,6 +29,7 @@ resource "google_compute_network" "spoke" {
   name                            = "banorte-${var.environment}-net-vpc"
   auto_create_subnetworks         = false
   delete_default_routes_on_create = true
+  #checkov:skip=CKV2_GCP_18:Las políticas de firewall se asocian desde modules/firewall en las raíces de 3-networks.
 
   lifecycle {
     precondition {
@@ -47,12 +51,29 @@ resource "google_compute_network" "spoke" {
   }
 }
 
-resource "google_compute_subnetwork" "primary" {
+# Subred de aplicación (tráfico de app y otros workloads no-GKE).
+resource "google_compute_subnetwork" "app" {
   project                  = var.project_id
-  name                     = "banorte-${var.environment}-net-subnet-primary"
+  name                     = "banorte-${var.environment}-net-subnet-app"
   region                   = var.primary_region
   network                  = google_compute_network.spoke.id
   ip_cidr_range            = var.subnet_cidrs.primary
+  private_ip_google_access = true
+
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
+}
+
+# Subred de nodos GKE con rangos secundarios para pods y servicios.
+resource "google_compute_subnetwork" "gke" {
+  project                  = var.project_id
+  name                     = "banorte-${var.environment}-net-subnet-gke"
+  region                   = var.primary_region
+  network                  = google_compute_network.spoke.id
+  ip_cidr_range            = var.subnet_cidrs.gke_nodes
   private_ip_google_access = true
 
   secondary_ip_range {
@@ -89,15 +110,6 @@ resource "google_compute_subnetwork" "dr" {
   }
 }
 
-resource "google_compute_subnetwork" "managed" {
-  project                  = var.project_id
-  name                     = "banorte-${var.environment}-net-subnet-managed"
-  region                   = var.primary_region
-  network                  = google_compute_network.spoke.id
-  ip_cidr_range            = var.subnet_cidrs.managed_services
-  private_ip_google_access = true
-}
-
 resource "google_compute_router" "spoke" {
   for_each = local.regions
 
@@ -124,13 +136,37 @@ resource "google_compute_router_nat" "spoke" {
   }
 }
 
+# Ruta a restricted.googleapis.com; requerida aunque delete_default_routes_on_create = true.
+resource "google_compute_route" "restricted_apis" {
+  project          = var.project_id
+  name             = "banorte-${var.environment}-net-route-restricted-apis"
+  network          = google_compute_network.spoke.id
+  dest_range       = "199.36.153.4/30"
+  next_hop_gateway = "default-internet-gateway"
+  priority         = 1000
+}
+
+# Ruta de salida a Internet: necesaria para que Cloud NAT intercepte el tráfico.
+resource "google_compute_route" "internet_egress" {
+  count = var.enable_internet_egress ? 1 : 0
+
+  project          = var.project_id
+  name             = "banorte-${var.environment}-net-route-internet"
+  network          = google_compute_network.spoke.id
+  dest_range       = "0.0.0.0/0"
+  next_hop_gateway = "default-internet-gateway"
+  priority         = 1000
+}
+
+# Rango de IPs privadas reservado para Cloud SQL y Memorystore (VPC Peering).
 resource "google_compute_global_address" "managed_services" {
   provider      = google-beta
   project       = var.project_id
   name          = "banorte-${var.environment}-net-managed-range"
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
-  prefix_length = 20
+  address       = local.managed_services_address
+  prefix_length = local.managed_services_prefix_length
   network       = google_compute_network.spoke.id
 }
 
@@ -152,6 +188,8 @@ resource "google_network_connectivity_spoke" "hub_spoke" {
   name     = "banorte-${var.environment}-net-spoke"
   location = "global"
   hub      = var.hub_ncc_hub_id
+  group    = "${var.hub_ncc_hub_id}/groups/edge"
+  labels   = local.common_labels
 
   linked_vpc_network {
     uri                   = google_compute_network.spoke.self_link

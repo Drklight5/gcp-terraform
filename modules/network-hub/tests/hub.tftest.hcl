@@ -30,6 +30,11 @@ run "hub_modo_ncc" {
     condition     = length(google_network_connectivity_hub.hub) == 1
     error_message = "En modo ncc debe crearse el hub de NCC."
   }
+
+  assert {
+    condition     = alltrue([for s in google_compute_subnetwork.hub : s.log_config[0].flow_sampling == 0.5])
+    error_message = "Todas las subredes del hub deben tener VPC Flow Logs activos."
+  }
 }
 
 run "hub_modo_peering" {
@@ -42,5 +47,19 @@ run "hub_modo_peering" {
   assert {
     condition     = length(google_network_connectivity_hub.hub) == 0
     error_message = "En modo peering no debe crearse el hub de NCC."
+  }
+}
+
+run "ruta_restricted_apis" {
+  command = plan
+
+  assert {
+    condition     = google_compute_route.restricted_apis.dest_range == "199.36.153.4/30"
+    error_message = "Debe existir una ruta a restricted.googleapis.com (199.36.153.4/30)."
+  }
+
+  assert {
+    condition     = google_compute_route.restricted_apis.next_hop_gateway == "default-internet-gateway"
+    error_message = "La ruta a restricted.googleapis.com debe apuntar a default-internet-gateway."
   }
 }

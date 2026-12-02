@@ -41,7 +41,7 @@ variable "subnet_cidrs" {
     gke_nodes        = string
     managed_services = string
   })
-  description = "CIDRs de las subredes. gke_pods y gke_services son rangos secundarios."
+  description = "CIDRs de la red spoke: primary (subred app), gke_nodes (subred GKE con rangos secundarios gke_pods/gke_services), managed_services (reserva de peering VPC para Cloud SQL/Memorystore), dr (subred DR opcional)."
 }
 
 variable "onprem_cidrs" {
@@ -76,6 +76,12 @@ variable "enable_shared_vpc_host" {
   type        = bool
   description = "Habilitar este proyecto como host de Shared VPC. Por defecto false: hoy todo vive en un solo proyecto."
   default     = false
+}
+
+variable "enable_internet_egress" {
+  type        = bool
+  description = "Crear ruta 0.0.0.0/0 hacia default-internet-gateway para que Cloud NAT pueda interceptar el tráfico de salida."
+  default     = true
 }
 
 variable "nat_min_ports_per_vm" {

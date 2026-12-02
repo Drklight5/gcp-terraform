@@ -32,8 +32,8 @@ run "spoke_modo_ncc" {
   }
 
   assert {
-    condition     = google_compute_subnetwork.primary.private_ip_google_access == true
-    error_message = "La subred primaria debe tener private_ip_google_access."
+    condition     = google_compute_subnetwork.app.private_ip_google_access == true
+    error_message = "La subred app debe tener private_ip_google_access."
   }
 
   assert {
@@ -78,6 +78,66 @@ run "spoke_modo_peering" {
   assert {
     condition     = length(google_network_connectivity_spoke.hub_spoke) == 0
     error_message = "En modo peering no debe crearse el spoke NCC."
+  }
+}
+
+run "subred_gke_con_rangos_secundarios" {
+  command = plan
+
+  assert {
+    condition = length([
+      for r in google_compute_subnetwork.gke.secondary_ip_range : r
+      if r.range_name == "gke-pods" || r.range_name == "gke-services"
+    ]) == 2
+    error_message = "La subred GKE debe tener exactamente los rangos secundarios gke-pods y gke-services."
+  }
+
+  assert {
+    condition     = google_compute_subnetwork.gke.ip_cidr_range == "10.10.16.0/20"
+    error_message = "La subred GKE debe usar el CIDR de gke_nodes."
+  }
+
+  assert {
+    condition     = length(google_compute_subnetwork.app.secondary_ip_range) == 0
+    error_message = "La subred app no debe tener rangos secundarios."
+  }
+}
+
+run "reserva_managed_services" {
+  command = plan
+
+  assert {
+    condition     = google_compute_global_address.managed_services.address == "10.10.240.0"
+    error_message = "La reserva de servicios administrados debe usar la IP de subnet_cidrs.managed_services."
+  }
+
+  assert {
+    condition     = google_compute_global_address.managed_services.prefix_length == 20
+    error_message = "La reserva de servicios administrados debe usar el prefijo de subnet_cidrs.managed_services."
+  }
+
+  assert {
+    condition     = google_compute_global_address.managed_services.purpose == "VPC_PEERING"
+    error_message = "La reserva de servicios administrados debe tener purpose = VPC_PEERING."
+  }
+}
+
+run "rutas_de_salida" {
+  command = plan
+
+  assert {
+    condition     = google_compute_route.restricted_apis.dest_range == "199.36.153.4/30"
+    error_message = "Debe existir una ruta a restricted.googleapis.com (199.36.153.4/30)."
+  }
+
+  assert {
+    condition     = length(google_compute_route.internet_egress) == 1
+    error_message = "Con enable_internet_egress = true debe crearse la ruta 0.0.0.0/0."
+  }
+
+  assert {
+    condition     = google_compute_route.internet_egress[0].dest_range == "0.0.0.0/0"
+    error_message = "La ruta de salida debe cubrir 0.0.0.0/0."
   }
 }
 
