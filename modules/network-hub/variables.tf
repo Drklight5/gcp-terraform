@@ -49,6 +49,19 @@ variable "connectivity_mode" {
   }
 }
 
+variable "bgp_asn" {
+  type        = number
+  description = "ASN BGP de los Cloud Routers del hub. Solo ASN privados (64512-65534 o 4200000000-4294967294); debe ser distinto al del datacenter."
+  default     = 64514
+  validation {
+    condition = (
+      (var.bgp_asn >= 64512 && var.bgp_asn <= 65534) ||
+      (var.bgp_asn >= 4200000000 && var.bgp_asn <= 4294967294)
+    )
+    error_message = "bgp_asn debe ser un ASN privado (64512-65534 o 4200000000-4294967294)."
+  }
+}
+
 variable "labels" {
   type        = map(string)
   description = "Etiquetas adicionales a aplicar a todos los recursos."

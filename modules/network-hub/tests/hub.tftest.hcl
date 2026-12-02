@@ -63,3 +63,45 @@ run "ruta_restricted_apis" {
     error_message = "La ruta a restricted.googleapis.com debe apuntar a default-internet-gateway."
   }
 }
+
+run "router_con_asn_bgp" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for r in google_compute_router.hub : r.bgp[0].asn == 64514])
+    error_message = "Los Cloud Routers del hub deben usar el ASN 64514 por defecto."
+  }
+}
+
+run "router_con_asn_de_32_bits" {
+  command = plan
+
+  variables {
+    bgp_asn = 4200000001
+  }
+
+  assert {
+    condition     = alltrue([for r in google_compute_router.hub : r.bgp[0].asn == 4200000001])
+    error_message = "Los Cloud Routers deben usar el bgp_asn indicado."
+  }
+}
+
+run "asn_publico_rechazado" {
+  command = plan
+
+  variables {
+    bgp_asn = 15169
+  }
+
+  expect_failures = [var.bgp_asn]
+}
+
+run "asn_fuera_de_rango_rechazado" {
+  command = plan
+
+  variables {
+    bgp_asn = 65535
+  }
+
+  expect_failures = [var.bgp_asn]
+}

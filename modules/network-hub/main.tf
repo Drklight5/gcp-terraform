@@ -47,6 +47,10 @@ resource "google_compute_router" "hub" {
   name    = "banorte-${var.environment}-net-router-${each.value}"
   region  = each.value
   network = google_compute_network.hub.id
+
+  bgp {
+    asn = var.bgp_asn
+  }
 }
 
 resource "google_network_connectivity_hub" "hub" {
