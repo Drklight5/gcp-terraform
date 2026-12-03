@@ -241,3 +241,24 @@ run "prueba_prod_hacia_onprem_debe_pasar" {
     error_message = "Con enable_onprem_test debe sumarse prod hacia la VM on-premises (REACHABLE); dev hacia prod sigue UNREACHABLE."
   }
 }
+
+# La regla gke-master-a-nodos de la política de red usa estos /28: deben ser los planos de
+# control de 5-workloads/prod (primario 172.16.0.32/28 y respaldo 172.16.0.48/28).
+run "planos_de_control_de_gke_por_defecto" {
+  command = plan
+
+  assert {
+    condition     = toset(var.gke_master_cidrs) == toset(["172.16.0.32/28", "172.16.0.48/28"])
+    error_message = "gke_master_cidrs debe cubrir el plano de control primario y el de DR."
+  }
+}
+
+run "rechaza_plano_de_control_que_no_es_28" {
+  command = plan
+
+  variables {
+    gke_master_cidrs = ["172.16.0.0/24"]
+  }
+
+  expect_failures = [var.gke_master_cidrs]
+}

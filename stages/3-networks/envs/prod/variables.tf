@@ -136,3 +136,14 @@ variable "labels" {
     error_message = "labels debe incluir app, owner y cost_center."
   }
 }
+
+variable "gke_master_cidrs" {
+  type        = list(string)
+  description = "/28 del plano de control de los clústeres GKE de prod (el primario y el de respaldo en DR); deben coincidir con gke_master_cidr y gke_dr_master_cidr de 5-workloads/prod."
+  default     = ["172.16.0.32/28", "172.16.0.48/28"]
+
+  validation {
+    condition     = alltrue([for c in var.gke_master_cidrs : can(cidrnetmask(c)) && endswith(c, "/28")])
+    error_message = "Cada elemento de gke_master_cidrs debe ser un CIDR /28 válido."
+  }
+}
