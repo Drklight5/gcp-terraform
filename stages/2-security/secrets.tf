@@ -41,7 +41,23 @@ locals {
     }
   }
 
-  secrets = merge(var.secrets, local.vpn_secret)
+  # La etapa 5 lee la contraseña de Cloud SQL con un recurso efímero (modules/cloud-sql):
+  # igual que con la VPN, hacen falta secretAccessor y viewer. sa-tf-workloads la lee solo
+  # en db-password. El valor se carga fuera de Terraform.
+  workloads_db_password_members = [
+    for role in ["roles/secretmanager.secretAccessor", "roles/secretmanager.viewer"] : {
+      role   = role
+      member = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["workloads"]}"
+    }
+  ]
+
+  base_secrets = {
+    for name, s in var.secrets : name => name == "db-password" ? {
+      iam_members = concat(s.iam_members, local.workloads_db_password_members)
+    } : s
+  }
+
+  secrets = merge(local.base_secrets, local.vpn_secret)
 }
 
 # Solo los contenedores: los valores se cargan fuera de Terraform.

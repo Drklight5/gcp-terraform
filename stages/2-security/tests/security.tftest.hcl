@@ -150,6 +150,22 @@ run "secretos_base_sin_versiones" {
   }
 }
 
+run "sa_tf_workloads_lee_db_password" {
+  command = plan
+
+  assert {
+    condition = toset([for b in local.secrets["db-password"].iam_members : b.role]) == toset(["roles/secretmanager.secretAccessor", "roles/secretmanager.viewer"]) && alltrue([
+      for b in local.secrets["db-password"].iam_members : b.member == "serviceAccount:sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
+    ])
+    error_message = "sa-tf-workloads debe tener secretAccessor y viewer sobre db-password (la etapa 5 lo lee con un recurso efímero)."
+  }
+
+  assert {
+    condition     = length(local.secrets["api-key"].iam_members) == 0
+    error_message = "Los demás secretos no se comparten con sa-tf-workloads."
+  }
+}
+
 run "perimetro_de_prod_en_dry_run" {
   command = plan
 
