@@ -32,6 +32,24 @@ resource "google_container_cluster" "this" {
   initial_node_count       = 1
   deletion_protection      = var.deletion_protection
 
+  # El pool por defecto se crea antes de borrarse y la política de la organización
+  # constraints/compute.requireShieldedVm también lo evalúa: sin Secure Boot sus nodos no
+  # arrancan y el clúster falla. Con GKE 1.36.4+ y sin initial_node_count/node_config este
+  # bloque sobra.
+  node_config {
+    machine_type      = var.machine_type
+    disk_size_gb      = var.disk_size_gb
+    disk_type         = "pd-standard"
+    service_account   = var.service_account_email
+    oauth_scopes      = ["https://www.googleapis.com/auth/cloud-platform"]
+    boot_disk_kms_key = var.boot_disk_kms_key_id
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+  }
+
   datapath_provider           = "ADVANCED_DATAPATH"
   enable_intranode_visibility = true
   enable_shielded_nodes       = true
