@@ -439,3 +439,20 @@ variable "armor_rate_limit" {
   default  = {}
   nullable = false
 }
+
+# ---------------------------------------------------------------------------
+# Observabilidad
+# ---------------------------------------------------------------------------
+variable "enable_observability" {
+  description = "Crea las alertas, el uptime check y el dashboard del entorno (modules/observability)."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "alert_emails" {
+  description = "Correos que reciben las alertas del entorno. Vacío = las alertas se crean sin canal; Slack se agrega a mano en la consola."
+  type        = list(string)
+  default     = []
+  nullable    = false
+}

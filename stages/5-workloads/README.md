@@ -10,6 +10,7 @@ Las tres raíces tienen los mismos archivos y solo cambian los valores por defec
 | `main.tf` | Proveedores, etiquetas, cuentas de servicio de las cargas y política de Binary Authorization |
 | `workloads.tf` | `gke`, `compute-mig`, `cloud-run`, `cloud-sql`, `memorystore`, `storage` y `filestore` |
 | `edge.tf` | `cloud-armor` y `load-balancer` |
+| `observability.tf` | `observability`: alertas de CPU (MIG y GKE), Cloud SQL, 5xx del balanceador y bloqueos de Cloud Armor; uptime check contra el balanceador; dashboard. `enable_observability` y `alert_emails` (sin correos, las alertas no notifican a nadie) |
 | `demo.tfvars` | Conjunto pequeño del laboratorio (`-var-file=demo.tfvars`) |
 
 ## Qué se crea según el entorno

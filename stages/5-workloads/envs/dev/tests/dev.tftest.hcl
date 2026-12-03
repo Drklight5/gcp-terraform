@@ -283,3 +283,39 @@ run "llave_inexistente" {
 
   expect_failures = [var.kms_key_names]
 }
+
+run "observabilidad_del_entorno" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.observability[0].alert_policy_ids)) == toset(["mig-cpu", "sql-down", "sql-replica-lag", "lb-5xx", "armor-blocks", "lb-uptime"])
+    error_message = "Debe haber alertas de CPU, Cloud SQL, 5xx, Cloud Armor y uptime de lo que está encendido."
+  }
+}
+
+run "sin_observabilidad" {
+  command = plan
+
+  variables {
+    enable_observability = false
+  }
+
+  assert {
+    condition     = length(module.observability) == 0
+    error_message = "Con enable_observability = false no se crea nada de observabilidad."
+  }
+}
+
+run "alertas_con_correo" {
+  command = plan
+
+  variables {
+    alert_emails = ["ops@banorte.example"]
+  }
+
+  assert {
+    condition     = length(module.observability[0].notification_channel_ids) == 1
+    error_message = "Debe haber un canal por correo."
+  }
+}
+
