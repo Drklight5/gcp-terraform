@@ -28,8 +28,8 @@ override_data {
     outputs = {
       seed_project_id = "terraform-bnt"
       service_accounts = {
-        security = "sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
-        projects = "sa-tf-projects@terraform-bnt.iam.gserviceaccount.com"
+        security  = "sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
+        projects  = "sa-tf-projects@terraform-bnt.iam.gserviceaccount.com"
         workloads = "sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
       }
     }
