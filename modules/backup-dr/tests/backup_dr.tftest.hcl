@@ -188,7 +188,7 @@ run "plan_diario_de_30_dias_con_asociacion" {
   command = plan
 
   variables {
-    create_backup_plan    = true
+    create_backup_plan     = true
     minimum_retention_days = 7
     associations = {
       vm1 = "projects/banorte-dev-bkp-prj/zones/us-central1-a/instances/banorte-dev-app-vm1"
