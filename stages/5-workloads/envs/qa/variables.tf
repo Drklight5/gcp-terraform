@@ -57,10 +57,10 @@ variable "labels" {
 }
 
 variable "kms_key_names" {
-  description = "Llave de 2-security (clave de kms_key_ids) que cifra Cloud Run y Memorystore. Por defecto run y redis; mientras 2-security no las cree, usar una existente (sql, storage, filestore, pd, gke o secrets)."
+  description = "Llave de 2-security (clave de kms_key_ids) que cifra Cloud Run y Memorystore. Por defecto usan las existentes secrets (Cloud Run) y storage (Memorystore), porque 2-security aún no crea run ni redis; cuando las cree, cambiar a run y redis."
   type = object({
-    run   = optional(string, "run")
-    redis = optional(string, "redis")
+    run   = optional(string, "secrets")
+    redis = optional(string, "storage")
   })
   default  = {}
   nullable = false

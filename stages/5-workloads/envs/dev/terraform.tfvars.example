@@ -16,8 +16,9 @@ labels = {
   cost_center = "0000"
 }
 
-# Mientras 2-security no cree las llaves run y redis, usar una existente.
-# kms_key_names = { run = "secrets", redis = "storage" }
+# Por defecto Cloud Run usa la llave secrets y Memorystore la storage. Cuando 2-security
+# cree las llaves run y redis:
+# kms_key_names = { run = "run", redis = "redis" }
 
 # Qué se crea. Lo caro (GKE y Filestore) se activa con enable_*.
 # enable_gke        = false

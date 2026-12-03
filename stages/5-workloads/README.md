@@ -67,7 +67,7 @@ Lo que las pruebas con proveedores simulados no ven sale en el primer apply.
 **2-security (bloquean el apply):**
 
 1. `secretmanager.secretAccessor` y `secretmanager.viewer` para `sa-tf-workloads` sobre `banorte-common-sec-db-password`, con una versión cargada: Cloud SQL lee la contraseña con un recurso efímero.
-2. Llaves `run` y `redis` en `key_names`. Mientras no existan, `kms_key_names = { run = "...", redis = "..." }` apunta a una existente (por defecto pide `run` y `redis`: sin ellas el plan falla).
+2. Llaves `run` y `redis` en `key_names`. Mientras no existan, Cloud Run usa la llave `secrets` y Memorystore la `storage` (`kms_key_names`); al crearlas, poner `{ run = "run", redis = "redis" }`.
 3. `backupdr.backupVaults.associate` sobre `banorte-common-bkp-vault`, para los planes de Backup and DR (esta etapa aún no los crea).
 
 **3-networks:**
