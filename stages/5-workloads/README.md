@@ -70,7 +70,7 @@ Lo que las pruebas con proveedores simulados no ven sale en el primer apply.
 
 1. `secretmanager.secretAccessor` y `secretmanager.viewer` para `sa-tf-workloads` sobre `banorte-common-sec-db-password`, con una versión cargada: Cloud SQL lee la contraseña con un recurso efímero.
 2. Llaves `run` y `redis` en `key_names`. Mientras no existan, Cloud Run usa la llave `secrets` y Memorystore la `storage` (`kms_key_names`); al crearlas, poner `{ run = "run", redis = "redis" }`.
-3. `backupdr.backupVaults.associate` sobre `banorte-common-bkp-vault`, para el plan de Backup and DR de las VM (`enable_vm_backup_plan`, solo prod). Lo da `1-org` (`roles/backupdr.backupvaultAdmin` a `sa-tf-workloads` en el proyecto de respaldos): aplicar `1-org` antes de promover `5-workloads/prod`; sin ese permiso el plan o sus asociaciones fallan en el apply.
+3. `backupdr.backupVaults.associate` sobre `banorte-common-bkp-vault`, para el plan de Backup and DR de las VM (`enable_vm_backup_plan`, solo prod). Lo da `1-org` (`roles/backupdr.userv2` a `sa-tf-workloads` en el proyecto de respaldos, donde vive el plan): aplicar `1-org` antes de promover `5-workloads/prod`; sin ese permiso el plan o sus asociaciones fallan en el apply.
 
 **3-networks:**
 

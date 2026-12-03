@@ -415,8 +415,8 @@ run "permisos_de_sa_tf_security" {
   }
 
   assert {
-    condition     = google_project_iam_member.tf_workloads_backup.role == "roles/backupdr.backupvaultAdmin" && google_project_iam_member.tf_workloads_backup.project == "banorte-common-lab" && google_project_iam_member.tf_workloads_backup.member == "serviceAccount:sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
-    error_message = "sa-tf-workloads debe poder asociar planes a la bóveda de respaldos."
+    condition     = google_project_iam_member.tf_workloads_backup.role == "roles/backupdr.userv2" && google_project_iam_member.tf_workloads_backup.project == "banorte-common-lab" && google_project_iam_member.tf_workloads_backup.member == "serviceAccount:sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
+    error_message = "sa-tf-workloads debe poder crear y asociar planes en el proyecto de la bóveda de respaldos."
   }
 
   assert {

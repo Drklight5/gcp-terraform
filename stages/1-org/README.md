@@ -87,7 +87,7 @@ KMS, Secret Manager y Access Context Manager los tiene a nivel organización des
 
 | Rol | Proyecto | Para qué |
 |---|---|---|
-| `roles/backupdr.backupvaultAdmin` | proyecto de respaldos | `backupdr.backupVaults.associate`: asociar el plan de respaldo de VM de `5-workloads/prod` a la bóveda común. Es el rol más acotado que incluye ese permiso; cubre toda la bóveda del proyecto. |
+| `roles/backupdr.userv2` | proyecto de respaldos | `backupdr.backupPlans.create`, `backupPlans.use` y `backupVaults.associate`: crear el plan de respaldo de VM de `5-workloads/prod` (debe estar en el proyecto de la bóveda) y asociarlo. Es el rol más acotado que reúne los tres permisos; cubre toda la bóveda del proyecto. |
 
 ## Observabilidad de la organización
 

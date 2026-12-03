@@ -135,13 +135,15 @@ resource "google_project_iam_member" "tf_security_backup" {
   member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["security"]}"
 }
 
-# sa-tf-workloads asocia el plan de respaldo de VM de 5-workloads/prod a la bóveda común
-# (backupdr.backupVaults.associate). backupvaultAdmin es el rol más acotado que lo incluye
-# (no hay rol con solo ese permiso y sa-tf-org no puede crear roles personalizados). Un rol
-# de proyecto cubre la bóveda: aceptable en el laboratorio, donde solo hay una.
+# sa-tf-workloads crea el plan de respaldo de VM de 5-workloads/prod en el proyecto de la
+# bóveda común (Backup and DR exige que plan y bóveda estén en el mismo proyecto) y lo asocia
+# (backupdr.backupPlans.create, backupPlans.use y backupVaults.associate). userv2 es el rol
+# más acotado que reúne los tres (backupvaultAdmin no incluye backupPlans.create; sa-tf-org
+# no puede crear roles personalizados). Un rol de proyecto cubre toda la bóveda: aceptable
+# en el laboratorio, donde solo hay una.
 resource "google_project_iam_member" "tf_workloads_backup" {
   project = module.projects[local.project_key["common_backup"]].project_id
-  role    = "roles/backupdr.backupvaultAdmin"
+  role    = "roles/backupdr.userv2"
   member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["workloads"]}"
 }
 
