@@ -1,0 +1,239 @@
+name: drift
+
+# Detección de deriva: plan -detailed-exitcode de todas las raíces, salvo 0-bootstrap
+# (se revisa a mano). Si alguna tiene cambios, abre o actualiza el issue "Drift detectado".
+# Las etapas 3 y 5 pasan casi todo el tiempo apagadas: si su plan solo propone crear todo se
+# reportan como "apagada", no como deriva (scripts/drift.py).
+# El repositorio es público: la salida se enmascara y el plan nunca se sube como artefacto,
+# solo un resumen de direcciones de recursos y acciones (como pr-plan).
+#
+# Mientras se use la prueba gratuita solo se ejecuta a mano (workflow_dispatch). Para activar
+# la ejecución diaria, descomentar `schedule`. El cron de GitHub usa UTC: 12:00 UTC son las
+# 06:00 en Ciudad de México (sin horario de verano desde 2022).
+on:
+  # schedule:
+  #   - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Sin cancelar: interrumpir un plan puede dejar el estado bloqueado.
+  group: drift
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+      count: ${{ steps.targets.outputs.count }}
+    steps:
+      - name: Solo desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::drift solo se ejecuta desde la rama main."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Probar scripts
+        run: python3 -m unittest discover --start-directory .github/scripts/tests
+
+      - name: Listar raíces
+        id: targets
+        env:
+          ENABLE_ONPREM_SIM: ${{ vars.ENABLE_ONPREM_SIM }}
+        run: |
+          args=(--all)
+          if [ "$ENABLE_ONPREM_SIM" = "true" ]; then args+=(--include-onprem-sim); fi
+          python3 .github/scripts/detect_targets.py "${args[@]}" --out "$RUNNER_TEMP/detect.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drift-detect
+          path: ${{ runner.temp }}/detect.json
+          retention-days: 1
+          overwrite: true
+
+  plan:
+    name: plan (${{ matrix.target }})
+    needs: detect
+    if: needs.detect.outputs.count != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.detect.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.16.0"
+          terraform_wrapper: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars[matrix.sa_var] }}
+
+      - name: terraform plan -detailed-exitcode
+        id: plan
+        shell: bash
+        env:
+          TARGET_DIR: ${{ matrix.dir }}
+          STATE_PREFIX: ${{ matrix.prefix }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          TARGET_ENVIRONMENT: ${{ matrix.environment }}
+          TF_IN_AUTOMATION: "true"
+          # Terraform ignora los TF_VAR_ de variables que la raíz no declara.
+          TF_VAR_org_id: ${{ secrets.GCP_ORG_ID }}
+          TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
+          TF_VAR_seed_project_id: ${{ vars.GCP_SEED_PROJECT }}
+          TF_VAR_state_bucket: ${{ vars.STATE_BUCKET }}
+          # JSON de iam_groups (1-org). Sin el secreto, 1-org falla sin cambiar nada.
+          TF_VAR_iam_groups: ${{ secrets.GCP_IAM_GROUPS }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          WORK="$RUNNER_TEMP/drift"
+          mkdir -p "$WORK/fragment"
+          echo "WORK=$WORK" >>"$GITHUB_ENV"
+          if [ -n "$TARGET_ENVIRONMENT" ]; then export TF_VAR_environment="$TARGET_ENVIRONMENT"; fi
+
+          # La salida va a archivo y solo se imprime enmascarada.
+          run_masked() {
+            local log="$WORK/$1.log" rc=0
+            shift
+            "$@" >"$log" 2>&1 || rc=$?
+            python3 "$GITHUB_WORKSPACE/.github/scripts/mask.py" "$log"
+            return "$rc"
+          }
+
+          rc=0
+          run_masked init python3 .github/scripts/check_backend.py "$TARGET_DIR" || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            run_masked init terraform -chdir="$TARGET_DIR" init -input=false -no-color \
+              -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$STATE_PREFIX" || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            # Solo lectura: sin bloqueo para no frenar un apply en curso. 0 = sin cambios,
+            # 1 = error, 2 = hay cambios.
+            run_masked plan terraform -chdir="$TARGET_DIR" plan -input=false -no-color -lock=false \
+              -detailed-exitcode -out="$WORK/tfplan" || rc=$?
+          fi
+          # El JSON contiene los valores de las variables: no se imprime ni se sube.
+          if [ "$rc" -eq 2 ]; then
+            terraform -chdir="$TARGET_DIR" show -json "$WORK/tfplan" >"$WORK/plan.json"
+          fi
+          echo "exit_code=$rc" >>"$GITHUB_OUTPUT"
+          echo "terraform plan terminó con código $rc (0 sin cambios, 1 error, 2 con cambios)."
+
+      - name: Resumir resultado
+        if: ${{ !cancelled() }}
+        env:
+          TARGET: ${{ matrix.target }}
+          EXIT_CODE: ${{ steps.plan.outputs.exit_code || '1' }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/drift/fragment"
+          python3 .github/scripts/drift.py fragment --target "$TARGET" --work "$RUNNER_TEMP/drift" \
+            --exit-code "$EXIT_CODE" --out "$RUNNER_TEMP/drift/fragment/fragment.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: drift-fragment-${{ matrix.slug }}
+          path: ${{ runner.temp }}/drift/fragment/fragment.json # Solo el resumen enmascarado.
+          retention-days: 1
+          overwrite: true
+
+  # Une los resultados, abre o actualiza el issue y da el resultado único del workflow.
+  report:
+    name: report
+    needs: [detect, plan]
+    if: ${{ always() && needs.detect.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: drift-detect
+          path: ${{ runner.temp }}/detect
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: drift-fragment-*
+          path: ${{ runner.temp }}/fragments
+
+      - name: Resumir
+        id: summary
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+        run: |
+          # download-artifact crea una carpeta por artefacto: se juntan los fragmentos.
+          mkdir -p "$RUNNER_TEMP/all"
+          find "$RUNNER_TEMP/fragments" -name fragment.json -print0 |
+            while IFS= read -r -d '' file; do
+              cp "$file" "$RUNNER_TEMP/all/$(basename "$(dirname "$file")").json"
+            done
+          python3 .github/scripts/drift.py report --detect "$RUNNER_TEMP/detect/detect.json" \
+            --fragments "$RUNNER_TEMP/all" --run-url "$RUN_URL" \
+            --summary "$RUNNER_TEMP/summary.md" --issue "$RUNNER_TEMP/issue.md" >/dev/null
+          cat "$RUNNER_TEMP/summary.md" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Abrir o actualizar el issue "Drift detectado"
+        if: steps.summary.outputs.drift != '0'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const title = 'Drift detectado';
+            const body = fs.readFileSync(`${process.env.RUNNER_TEMP}/issue.md`, 'utf8');
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', creator: 'github-actions[bot]', per_page: 100,
+            });
+            const previous = issues.find((i) => !i.pull_request && i.title === title);
+
+            if (previous) {
+              await github.rest.issues.update({ ...context.repo, issue_number: previous.number, body });
+              core.info(`Issue #${previous.number} actualizado.`);
+            } else {
+              const created = await github.rest.issues.create({ ...context.repo, title, body });
+              core.info(`Issue #${created.data.number} creado.`);
+            }
+
+      # Una raíz que no pudo planificarse no es deriva, pero tampoco puede darse por buena.
+      - name: Resultado
+        env:
+          ERRORS: ${{ steps.summary.outputs.errors }}
+          DRIFT: ${{ steps.summary.outputs.drift }}
+          STATUS: ${{ steps.summary.outputs.status_line }}
+        run: |
+          echo "Resultado: $STATUS"
+          if [ "$ERRORS" != "0" ]; then
+            echo "::error::$ERRORS raíces no pudieron planificarse (ver el resumen)."
+            exit 1
+          fi
+          if [ "$DRIFT" != "0" ]; then
+            echo "::warning::$DRIFT raíces con drift (ver el issue Drift detectado)."
+          fi

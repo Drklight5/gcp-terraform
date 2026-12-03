@@ -3,6 +3,7 @@
   Plan de un PR:   --base <sha> --head <sha> --out detect.json
   Apply de merge:  --apply merge --base <sha> --head <sha> --out detect.json
   Promoción:       --apply promote --stage <etapa> --env <qa|prod> --out detect.json
+  Todas:           --all [--include-onprem-sim] --out detect.json   (drift, entornos efímeros)
 
 Se ejecuta en la raíz del repositorio, con el árbol de trabajo en el código a
 planificar. Escribe `targets` y `count` en GITHUB_OUTPUT; con --apply, además
@@ -169,6 +170,21 @@ def promote(stage, env, read_head):
     return targets, skipped
 
 
+def every_root(read_head, include_onprem_sim=False):
+    """Todas las raíces con recursos, en orden de despliegue (para la detección de deriva)."""
+    targets, skipped = [], []
+    for stage in STAGES:
+        for unit in units(stage):
+            # onprem-sim es de demo: solo cuenta si está activo (ENABLE_ONPREM_SIM).
+            if unit == "onprem-sim" and not include_onprem_sim:
+                continue
+            if has_resources(read_head(root_dir(stage, unit))):
+                targets.append(_target(stage, unit))
+            else:
+                skipped.append({"target": root_name(stage, unit), "reason": "todavía no tiene recursos"})
+    return targets, skipped
+
+
 def required_environments(targets, env):
     """Entornos de GitHub que deben exigir revisores antes de aplicar."""
     required = []
@@ -206,6 +222,8 @@ def git_reader(ref):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", choices=("merge", "promote"))
+    parser.add_argument("--all", action="store_true", help="todas las raíces con recursos")
+    parser.add_argument("--include-onprem-sim", action="store_true")
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument("--stage")
@@ -213,7 +231,10 @@ def main():
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    if args.apply == "promote":
+    if args.all:
+        targets, skipped = every_root(read_worktree, args.include_onprem_sim)
+        environment = ""
+    elif args.apply == "promote":
         try:
             targets, skipped = promote(args.stage, args.env, read_worktree)
         except ValueError as error:

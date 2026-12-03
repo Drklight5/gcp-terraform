@@ -1,0 +1,204 @@
+name: ephemeral-dev
+
+# Entorno dev efímero (costo): destruye las etapas 5 y 3 de dev por la noche y las vuelve a
+# aplicar por la mañana. 4-projects NO se toca: un proyecto borrado deja su ID reservado unos
+# 30 días. Tampoco el hub de 3-networks (es común a todos los entornos).
+#
+#   destroy:  5-workloads/dev -> pausa -> 3-networks/dev -> búsqueda de huérfanos
+#   apply:    3-networks/dev -> 5-workloads/dev   (orden inverso)
+#
+# Al terminar el destroy se listan con `gcloud asset search-all-resources` los recursos de dev
+# que sigan en pie y el workflow falla si hay alguno (orphans.py).
+#
+# Mientras se use la prueba gratuita solo se ejecuta a mano (workflow_dispatch). Para activar
+# el horario, descomentar `schedule`. El cron de GitHub usa UTC y Ciudad de México está en UTC-6
+# todo el año (sin horario de verano desde 2022): 20:00 CDMX = 02:00 UTC (del día siguiente) y
+# 07:00 CDMX = 13:00 UTC. Si se cambian las horas, actualizar también el `case` de `gate`.
+on:
+  # schedule:
+  #   - cron: "0 2 * * *"  # destroy, 20:00 en Ciudad de México
+  #   - cron: "0 13 * * *" # apply, 07:00 en Ciudad de México
+  workflow_dispatch:
+    #checkov:skip=CKV_GHA_7:Entradas de lista cerrada; no alteran el código que se aplica.
+    inputs:
+      accion:
+        description: Qué hacer con dev
+        required: true
+        type: choice
+        options: [destroy, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Sin cancelar: interrumpir un destroy o un apply deja recursos a medias.
+  group: ephemeral-dev
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      accion: ${{ steps.accion.outputs.accion }}
+    steps:
+      - name: Solo desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::ephemeral-dev solo se ejecuta desde la rama main."
+          exit 1
+
+      - name: Decidir la acción
+        id: accion
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT: ${{ inputs.accion }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            accion="$INPUT"
+          else
+            case "$SCHEDULE" in
+              "0 2 * * *") accion=destroy ;;
+              "0 13 * * *") accion=apply ;;
+              *) echo "::error::Horario desconocido: $SCHEDULE"; exit 1 ;;
+            esac
+          fi
+          echo "accion=$accion" >>"$GITHUB_OUTPUT"
+          echo "Acción: $accion"
+
+  # ---- destroy: 5 y después 3 ---------------------------------------------------------------
+  destroy-workloads:
+    name: destroy 5-workloads/dev
+    needs: gate
+    if: needs.gate.outputs.accion == 'destroy'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 5-workloads/dev
+      dir: stages/5-workloads/envs/dev
+      sa_var: SA_TF_WORKLOAD
+      github_environment: dev
+      tf_environment: dev
+      destroy: true
+
+  # Cloud SQL deja la conexión de servicios privados ocupada unos minutos tras borrarse: sin
+  # esperar, el destroy de la red (etapa 3) falla.
+  pausa:
+    name: esperar a que se liberen los servicios privados
+    needs: [gate, destroy-workloads]
+    if: ${{ !failure() && !cancelled() && needs.gate.outputs.accion == 'destroy' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 240
+
+  destroy-networks:
+    name: destroy 3-networks/dev
+    needs: [gate, destroy-workloads, pausa]
+    if: ${{ !failure() && !cancelled() && needs.gate.outputs.accion == 'destroy' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 3-networks/dev
+      dir: stages/3-networks/envs/dev
+      sa_var: SA_TF_NETWORKS
+      github_environment: dev
+      tf_environment: dev
+      destroy: true
+
+  # Lista lo que siga en pie y falla si hay huérfanos. El índice de Cloud Asset tarda unos
+  # minutos en reflejar los borrados: se reintenta antes de dar el resultado.
+  orphans:
+    name: huérfanos de dev
+    needs: [gate, destroy-networks]
+    if: ${{ !failure() && !cancelled() && needs.gate.outputs.accion == 'destroy' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    env:
+      MASK_ORG_ID: ${{ secrets.GCP_ORG_ID }}
+      MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+      # Lo que debe quedar arriba aunque sea de dev. Ajustable con variables del repositorio:
+      # el proyecto y las APIs habilitadas (4-projects) y las zonas DNS de dev que crea el hub.
+      IGNORE_TYPES: ${{ vars.EPHEMERAL_IGNORE_TYPES || '^(cloudresourcemanager[.]googleapis[.]com/Project|serviceusage[.]googleapis[.]com/Service)$' }}
+      IGNORE_NAMES: ${{ vars.EPHEMERAL_IGNORE_NAMES || '^banorte-dev-dns-' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Probar scripts
+        run: python3 -m unittest discover --start-directory .github/scripts/tests
+
+      # sa-tf-org tiene roles/cloudasset.owner en la organización (0-bootstrap).
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_TF_ORG }}
+
+      - name: Buscar recursos huérfanos
+        shell: bash
+        env:
+          ORG_ID: ${{ secrets.GCP_ORG_ID }}
+          PROJECT: ${{ vars.GCP_SEED_PROJECT }}
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "::group::Intento $attempt de 4"
+            # Un fallo de la consulta (permisos, API) no es "sin huérfanos": se corta aquí.
+            if ! gcloud asset search-all-resources --scope="organizations/$ORG_ID" --billing-project="$PROJECT"                 --format=json --page-size=500 >"$RUNNER_TEMP/assets.json" 2>"$RUNNER_TEMP/gcloud.err"; then
+              python3 .github/scripts/mask.py "$RUNNER_TEMP/gcloud.err"
+              echo "::endgroup::"
+              echo "::error::No se pudo consultar Cloud Asset (sa-tf-org necesita roles/cloudasset.viewer en la organización)."
+              exit 1
+            fi
+            # Solo el tipo y el nombre corto salen a la consola: el repositorio es público.
+            rc=0
+            python3 .github/scripts/orphans.py --ignore-types "$IGNORE_TYPES" --ignore-names "$IGNORE_NAMES"               <"$RUNNER_TEMP/assets.json" || rc=$?
+            echo "::endgroup::"
+            if [ "$rc" -eq 0 ]; then
+              echo "Sin huérfanos."
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then sleep 150; fi
+          done
+          echo "::error::Quedan recursos de dev tras el destroy (ver el último intento)."
+          exit 1
+
+  # ---- apply: 3 y después 5 ---------------------------------------------------------------
+  apply-networks:
+    name: apply 3-networks/dev
+    needs: gate
+    if: needs.gate.outputs.accion == 'apply'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 3-networks/dev
+      dir: stages/3-networks/envs/dev
+      sa_var: SA_TF_NETWORKS
+      github_environment: dev
+      tf_environment: dev
+
+  apply-workloads:
+    name: apply 5-workloads/dev
+    needs: [gate, apply-networks]
+    if: ${{ !failure() && !cancelled() && needs.gate.outputs.accion == 'apply' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-root.yml
+    secrets: inherit
+    with:
+      root: 5-workloads/dev
+      dir: stages/5-workloads/envs/dev
+      sa_var: SA_TF_WORKLOAD
+      github_environment: dev
+      tf_environment: dev

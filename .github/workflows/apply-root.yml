@@ -1,7 +1,8 @@
 name: apply-root
 
 # Plan y apply de una raíz de Terraform en un solo job: se aplica el mismo
-# archivo de plan que se acaba de generar. Lo llama apply.yml.
+# archivo de plan que se acaba de generar. Lo llaman apply.yml y ephemeral-dev.yml
+# (con destroy = true, el plan es `plan -destroy` y se destruye la raíz).
 # El repositorio es público: la salida se enmascara y el plan nunca se sube
 # como artefacto.
 on:
@@ -28,6 +29,11 @@ on:
         required: false
         type: string
         default: ""
+      destroy:
+        description: Destruye la raíz (plan -destroy) en lugar de aplicarla. Solo lo usa ephemeral-dev.yml.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -76,6 +82,7 @@ jobs:
           STATE_PREFIX: ${{ inputs.root }}
           STATE_BUCKET: ${{ vars.STATE_BUCKET }}
           TARGET_ENVIRONMENT: ${{ inputs.tf_environment }}
+          DESTROY: ${{ inputs.destroy }}
           # Terraform ignora los TF_VAR_ de variables que la raíz no declara.
           TF_VAR_org_id: ${{ secrets.GCP_ORG_ID }}
           TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
@@ -89,8 +96,10 @@ jobs:
 
           masked terraform -chdir="$TARGET_DIR" init -input=false -no-color \
             -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$STATE_PREFIX"
+          plan_args=()
+          if [ "$DESTROY" = "true" ]; then plan_args+=(-destroy); fi
           masked terraform -chdir="$TARGET_DIR" plan -input=false -no-color \
-            -lock-timeout=5m -out="$RUNNER_TEMP/tfplan"
+            -lock-timeout=5m "${plan_args[@]}" -out="$RUNNER_TEMP/tfplan"
 
       - name: terraform apply del plan guardado
         shell: bash
