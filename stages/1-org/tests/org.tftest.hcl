@@ -505,3 +505,32 @@ run "permiso_acotado_de_sa_tf_projects" {
     error_message = "La condición debe limitar a los tres roles de Shared VPC."
   }
 }
+
+run "alertas_de_organizacion" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.observability.alert_policy_ids)) == toset(["vpn-down"])
+    error_message = "1-org debe crear la alerta de túnel de VPN caído."
+  }
+
+  assert {
+    condition     = output.asset_feed_topic == null && output.scc_topic == null
+    error_message = "El feed de Cloud Asset y las notificaciones de SCC están apagados por defecto."
+  }
+}
+
+run "feed_y_scc_de_organizacion" {
+  command = plan
+
+  variables {
+    enable_asset_feed       = true
+    enable_scc_notification = true
+    alert_emails            = ["ops@banorte.example"]
+  }
+
+  assert {
+    condition     = length(module.observability.notification_channel_ids) == 1
+    error_message = "Debe haber un canal por correo."
+  }
+}
