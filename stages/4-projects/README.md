@@ -53,6 +53,8 @@ Los mínimos para la etapa 5. No tiene Owner ni Editor.
 | `gkebackup.admin` | Planes de respaldo de GKE |
 | `backupdr.admin` | Planes y asociaciones de Backup and DR en el proyecto (la bóveda está en otro proyecto: ver pendientes) |
 | `binaryauthorization.policyEditor` | Política de Binary Authorization del proyecto: `modules/gke` usa `PROJECT_SINGLETON_POLICY_ENFORCE` y la etapa 5 crea la política |
+| `monitoring.editor` | Canales, alertas, uptime checks y dashboards de Cloud Monitoring (`modules/observability`) |
+| `logging.configWriter` | Métrica basada en logs de los bloqueos de Cloud Armor |
 | `resourcemanager.projectIamAdmin`, **con condición** | Que la etapa 5 dé a las cuentas de las apps roles de logs, métricas e imágenes. La condición `hasOnly` limita a `logging.logWriter`, `monitoring.metricWriter`, `monitoring.viewer`, `stackdriver.resourceMetadata.writer` y `artifactregistry.reader` |
 
 ## Salidas para la etapa 5

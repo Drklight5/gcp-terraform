@@ -30,6 +30,10 @@ locals {
     "roles/backupdr.admin" = "Backup and DR"
     # Política de Binary Authorization del proyecto (modules/gke usa PROJECT_SINGLETON_POLICY_ENFORCE).
     "roles/binaryauthorization.policyEditor" = "Binary Authorization"
+    # Canales, alertas, uptime checks y dashboards de Cloud Monitoring (modules/observability).
+    "roles/monitoring.editor" = "Monitoring"
+    # Métrica basada en logs de los bloqueos de Cloud Armor (modules/observability).
+    "roles/logging.configWriter" = "Logging"
   }
 
   # Roles que sa-tf-workloads puede otorgar a las cuentas de las apps (no a otras).
