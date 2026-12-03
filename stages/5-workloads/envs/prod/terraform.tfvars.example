@@ -1,0 +1,37 @@
+# Copiar a terraform.tfvars y completar. Ese archivo está en .gitignore.
+# No incluir secretos: la contraseña de Cloud SQL se lee de Secret Manager.
+# En el CI, state_bucket, seed_project_id y environment llegan como TF_VAR_*; todo lo demás
+# usa los valores por defecto de variables.tf.
+state_bucket    = "<bucket-semilla>"
+seed_project_id = "<proyecto-semilla>"
+environment     = "prod"
+
+primary_region = "us-central1"
+dr_region      = "us-east4"
+
+# Opcional: son los valores por defecto. env y managed_by se fijan en la raíz.
+labels = {
+  app         = "landing-zone"
+  owner       = "equipo-plataforma"
+  cost_center = "0000"
+}
+
+# Por defecto Cloud Run usa la llave secrets y Memorystore la storage. Cuando 2-security
+# cree las llaves run y redis:
+# kms_key_names = { run = "run", redis = "redis" }
+
+# Qué se crea. Lo caro (GKE y Filestore) se activa con enable_*.
+# enable_gke        = true
+# enable_filestore  = false
+# enable_internal_lb = false  # Requiere subred proxy-only y firewall en la etapa 3.
+
+# Tamaños (ver demo.tfvars para el conjunto pequeño del laboratorio).
+# sql_tier              = "db-custom-2-7680"
+# sql_availability_type = "REGIONAL"
+# memorystore_tier      = "STANDARD_HA"
+# mig_machine_type      = "e2-small"
+# deletion_protection   = true
+
+# Certificado del balanceador: self_signed (demo sin dominio) o managed (dominio real).
+# ssl_mode   = "self_signed"
+# lb_domains = ["demo.banorte.local"]
