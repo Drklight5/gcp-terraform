@@ -19,6 +19,10 @@ locals {
       "roles/resourcemanager.projectCreator",
       "roles/logging.configWriter",
       "roles/resourcemanager.tagAdmin",
+      # Feed de Cloud Asset Inventory de la organización hacia Pub/Sub (modules/observability).
+      "roles/cloudasset.owner",
+      # Notificación de hallazgos de Security Command Center hacia Pub/Sub (modules/observability).
+      "roles/securitycenter.notificationConfigEditor",
       # Habilitar el proyecto host de Shared VPC (compute.organizations.enableXpnHost).
       "roles/compute.xpnAdmin",
       # Permite modificar el IAM de la organización: es el rol más sensible.
