@@ -72,7 +72,7 @@ jobs:
               terraform -chdir="$d" test || rc=1
               echo "::endgroup::"
             fi
-          done < <(grep -E '^(modules/|stages/3-networks/)' validate_dirs.txt || true)
+          done < <(grep -E '^(modules/|stages/3-networks/|stages/4-projects$)' validate_dirs.txt || true)
           exit $rc
 
       - name: tflint

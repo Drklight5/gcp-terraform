@@ -10,5 +10,10 @@ terraform {
       source  = "hashicorp/google-beta"
       version = "~> 8.10"
     }
+    # Espera tras crear los agentes de servicio (service_agents.tf).
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
   }
 }
