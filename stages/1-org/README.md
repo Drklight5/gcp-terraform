@@ -83,6 +83,16 @@ KMS, Secret Manager y Access Context Manager los tiene a nivel organización des
 | `roles/backupdr.admin` | proyecto de respaldos | Crear la bóveda de Backup and DR. |
 | `roles/serviceusage.serviceUsageConsumer` | proyecto de seguridad | Crear el agente de servicio de Secret Manager, necesario para el CMEK de los secretos. |
 
+## Observabilidad de la organización
+
+`observability.tf` usa `modules/observability` en el proyecto del hub (donde 3-networks crea los túneles):
+
+- Alerta `vpn-down` (túnel de VPN caído) y un dashboard con el estado de la VPN. Los correos salen de `alert_emails`; sin ellos las alertas se crean sin canal. Slack se agrega a mano en la consola, para no guardar su token en el estado.
+- `enable_asset_feed` (apagado por defecto): feed de Cloud Asset Inventory de la organización hacia un tema de Pub/Sub en el proyecto de logging. Requiere `roles/cloudasset.owner` para `sa-tf-org` (0-bootstrap, a mano).
+- `enable_scc_notification` (apagado por defecto): hallazgos HIGH y CRITICAL de Security Command Center hacia otro tema. Requiere SCC activado en la organización y `roles/securitycenter.notificationConfigEditor` para `sa-tf-org` (0-bootstrap, a mano). Si SCC no puede publicar en el tema, no llegan hallazgos: se confirma en el primer apply.
+
+El proyecto de logging habilita además `pubsub.googleapis.com` y `cloudasset.googleapis.com`. Las alertas de cada entorno viven en `5-workloads`.
+
 ## Ejecución
 
 Requiere `0-bootstrap` aplicado (roles de `sa-tf-org`, APIs del proyecto semilla y estado en el bucket).

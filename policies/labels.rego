@@ -15,6 +15,7 @@ exempt_types := {
 	"google_access_context_manager_service_perimeters",
 	"google_billing_budget", # budget_filter.labels filtra gasto; no etiqueta el presupuesto
 	"google_billing_project_info",
+	"google_cloud_asset_organization_feed", # Feed de Cloud Asset Inventory: el recurso no tiene labels
 	"google_binary_authorization_policy", # Política singleton del proyecto; el recurso no tiene labels
 	"google_essential_contacts_contact",
 	"google_folder",
@@ -32,6 +33,7 @@ exempt_types := {
 	"google_project_service",
 	"google_project_service_identity",
 	"google_resource_manager_lien",
+	"google_scc_v2_organization_notification_config", # Notificación de SCC: el recurso no tiene labels
 	"google_service_account",
 	"google_service_account_key",
 	"google_service_networking_connection",

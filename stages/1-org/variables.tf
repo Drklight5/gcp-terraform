@@ -167,3 +167,24 @@ variable "enable_shared_vpc_host" {
   default     = true
   nullable    = false
 }
+
+variable "alert_emails" {
+  description = "Correos que reciben las alertas de la organización (túnel de VPN caído). Vacío = las alertas se crean sin canal."
+  type        = list(string)
+  default     = []
+  nullable    = false
+}
+
+variable "enable_asset_feed" {
+  description = "Feed de Cloud Asset Inventory de la organización hacia un tema de Pub/Sub en el proyecto de logging. Requiere roles/cloudasset.owner para sa-tf-org (0-bootstrap)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "enable_scc_notification" {
+  description = "Notificación de hallazgos de Security Command Center (HIGH y CRITICAL) hacia un tema de Pub/Sub en el proyecto de logging. Requiere SCC activado en la organización y roles/securitycenter.notificationConfigEditor para sa-tf-org (0-bootstrap)."
+  type        = bool
+  default     = false
+  nullable    = false
+}

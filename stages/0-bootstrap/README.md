@@ -73,6 +73,8 @@ Todos se otorgan a nivel organización, salvo que se indique otra cosa.
 | `roles/billing.user` (cuenta de facturación) | Vincular esos proyectos a la cuenta de facturación. |
 | `roles/logging.configWriter` | Crear el sink de auditoría de la organización. |
 | `roles/resourcemanager.tagAdmin` | Crear las llaves y valores de las etiquetas seguras de firewall. |
+| `roles/cloudasset.owner` | Crear el feed de Cloud Asset Inventory de la organización hacia Pub/Sub (`modules/observability`). |
+| `roles/securitycenter.notificationConfigEditor` | Crear la notificación de hallazgos de Security Command Center hacia Pub/Sub. |
 | `roles/compute.xpnAdmin` | Habilitar el proyecto host de Shared VPC (`google_compute_shared_vpc_host_project`); `organizationAdmin` no incluye `compute.organizations.enableXpnHost`. |
 | `roles/resourcemanager.organizationAdmin` | Modificar el IAM de la organización para los grupos. |
 

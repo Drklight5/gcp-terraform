@@ -58,7 +58,8 @@ locals {
       domain = "logging"
       slug   = "logging"
       folder = "common"
-      apis   = local.common_apis
+      # Pub/Sub y Cloud Asset: temas del feed de cambios y de las notificaciones de SCC.
+      apis = concat(local.common_apis, ["pubsub.googleapis.com", "cloudasset.googleapis.com"])
     }
     common_security = {
       env    = "common"

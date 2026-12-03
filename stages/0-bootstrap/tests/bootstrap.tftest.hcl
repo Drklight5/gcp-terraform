@@ -83,6 +83,8 @@ run "cuentas_y_roles" {
       "roles/resourcemanager.organizationViewer",
       "roles/resourcemanager.projectCreator",
       "roles/resourcemanager.tagAdmin",
+      "roles/cloudasset.owner",
+      "roles/securitycenter.notificationConfigEditor",
       "roles/compute.xpnAdmin",
     ])
     error_message = "Roles de organización de sa-tf-org incorrectos."

@@ -205,6 +205,8 @@ run "roles_minimos_de_sa_tf_workloads" {
       "roles/gkebackup.admin",
       "roles/backupdr.admin",
       "roles/binaryauthorization.policyEditor",
+      "roles/monitoring.editor",
+      "roles/logging.configWriter",
     ])
     error_message = "sa-tf-workloads debe tener exactamente los roles mínimos de la etapa 5."
   }
@@ -359,7 +361,7 @@ run "full_sin_kms_sobre_el_host_y_con_salida_de_agentes" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.workloads) == 3 * 14 && length(google_project_service_identity.this) == 18
+    condition     = length(google_project_iam_member.workloads) == 3 * 16 && length(google_project_service_identity.this) == 18
     error_message = "En full, los roles de sa-tf-workloads y las identidades se crean en cada proyecto."
   }
 }

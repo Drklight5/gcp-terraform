@@ -47,3 +47,18 @@ output "shared_vpc_host_project_ids" {
   description = "Proyecto host de Shared VPC de cada entorno (dev, qa, prod). Con project_layout = single los tres son banorte-common-lab."
   value       = { for e in ["dev", "qa", "prod"] : e => module.projects[local.project_key["${e}_net_spoke"]].project_id }
 }
+
+output "alert_policy_ids" {
+  description = "IDs de las políticas de alerta de la organización, por nombre corto (vpn-down)."
+  value       = module.observability.alert_policy_ids
+}
+
+output "asset_feed_topic" {
+  description = "Tema de Pub/Sub del feed de cambios de recursos (null si enable_asset_feed = false)."
+  value       = module.observability.asset_feed_topic
+}
+
+output "scc_topic" {
+  description = "Tema de Pub/Sub de los hallazgos de SCC (null si enable_scc_notification = false)."
+  value       = module.observability.scc_topic
+}
