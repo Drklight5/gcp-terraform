@@ -20,6 +20,8 @@ override.tf.json
 terraform.rc
 *.tfvars
 !*.tfvars.example
+# demo.tfvars (tamaños del laboratorio, sin secretos) sí se versiona.
+!demo.tfvars
 # .terraform.lock.hcl se versiona deliberadamente.
 
 # CI: scripts de Python y credenciales temporales de google-github-actions/auth.

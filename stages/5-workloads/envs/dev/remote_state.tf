@@ -1,0 +1,45 @@
+# Único punto de lectura de otras etapas, traducido a locals: el resto de la raíz solo
+# usa local.*.
+data "terraform_remote_state" "projects" {
+  backend = "gcs"
+
+  config = {
+    bucket = var.state_bucket
+    prefix = "4-projects"
+  }
+}
+
+data "terraform_remote_state" "networks" {
+  backend = "gcs"
+
+  config = {
+    bucket = var.state_bucket
+    prefix = "3-networks/${var.environment}"
+  }
+}
+
+data "terraform_remote_state" "security" {
+  backend = "gcs"
+
+  config = {
+    bucket = var.state_bucket
+    prefix = "2-security"
+  }
+}
+
+locals {
+  # 4-projects: con project_layout = single los tres entornos usan banorte-common-lab-app.
+  project_id = data.terraform_remote_state.projects.outputs.app_project_ids[var.environment]
+
+  # 3-networks/<entorno>. La red y las subredes viven en el proyecto host de Shared VPC.
+  network_id         = data.terraform_remote_state.networks.outputs.network_id
+  app_subnet_id      = data.terraform_remote_state.networks.outputs.subnets["app"].id
+  app_subnet_cidr    = data.terraform_remote_state.networks.outputs.subnets["app"].cidr
+  gke_subnet_id      = data.terraform_remote_state.networks.outputs.subnets["gke"].id
+  gke_pods_range     = data.terraform_remote_state.networks.outputs.gke_secondary_ranges["pods"]
+  gke_services_range = data.terraform_remote_state.networks.outputs.gke_secondary_ranges["services"]
+  managed_range_name = "banorte-${var.environment}-net-managed-range" # La crea network-spoke con la conexión de servicios privados.
+  kms_keys_primary   = data.terraform_remote_state.security.outputs.kms_key_ids[var.primary_region]
+  kms_keys_dr        = data.terraform_remote_state.security.outputs.kms_key_ids[var.dr_region]
+  db_password_secret = data.terraform_remote_state.security.outputs.secret_ids["db-password"]
+}
