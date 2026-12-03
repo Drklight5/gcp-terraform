@@ -35,10 +35,20 @@ data "terraform_remote_state" "networks" {
         region = "us-central1"
         cidr   = "10.255.1.0/24"
       }
+      dr = {
+        id     = "projects/pendiente/regions/us-east4/subnetworks/pendiente-aplicar-3-networks-dr"
+        name   = "pendiente-aplicar-3-networks-dr"
+        region = "us-east4"
+        cidr   = "10.255.128.0/24"
+      }
     }
     gke_secondary_ranges = {
       pods     = "gke-pods"
       services = "gke-services"
+    }
+    dr_gke_secondary_ranges = {
+      pods     = "dr-gke-pods"
+      services = "dr-gke-services"
     }
   }
 }
@@ -63,8 +73,14 @@ locals {
   gke_subnet_id      = data.terraform_remote_state.networks.outputs.subnets["gke"].id
   gke_pods_range     = data.terraform_remote_state.networks.outputs.gke_secondary_ranges["pods"]
   gke_services_range = data.terraform_remote_state.networks.outputs.gke_secondary_ranges["services"]
-  managed_range_name = "banorte-${var.environment}-net-managed-range" # La crea network-spoke con la conexión de servicios privados.
-  kms_keys_primary   = data.terraform_remote_state.security.outputs.kms_key_ids[var.primary_region]
-  kms_keys_dr        = data.terraform_remote_state.security.outputs.kms_key_ids[var.dr_region]
-  db_password_secret = data.terraform_remote_state.security.outputs.secret_ids["db-password"]
+  # Subred DR y sus rangos para el clúster GKE de respaldo; null hasta que 3-networks/prod los cree.
+  dr_subnet_id          = try(data.terraform_remote_state.networks.outputs.subnets["dr"].id, null)
+  dr_subnet_cidr        = try(data.terraform_remote_state.networks.outputs.subnets["dr"].cidr, null)
+  dr_gke_pods_range     = try(data.terraform_remote_state.networks.outputs.dr_gke_secondary_ranges["pods"], null)
+  dr_gke_services_range = try(data.terraform_remote_state.networks.outputs.dr_gke_secondary_ranges["services"], null)
+  managed_range_name    = "banorte-${var.environment}-net-managed-range" # La crea network-spoke con la conexión de servicios privados.
+  kms_keys_primary      = data.terraform_remote_state.security.outputs.kms_key_ids[var.primary_region]
+  kms_keys_dr           = data.terraform_remote_state.security.outputs.kms_key_ids[var.dr_region]
+  backup_vault_id       = try(data.terraform_remote_state.security.outputs.backup_vault_id, null)
+  db_password_secret    = data.terraform_remote_state.security.outputs.secret_ids["db-password"]
 }

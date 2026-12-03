@@ -40,7 +40,7 @@ locals {
 locals {
   app_service_accounts = {
     for k, enabled in {
-      gke = var.enable_gke
+      gke = var.enable_gke || var.enable_dr_cluster
       mig = var.enable_mig
       run = var.enable_cloud_run
     } : k => enabled if enabled
@@ -95,7 +95,7 @@ resource "google_project_iam_member" "app" {
 # proyecto.
 # ---------------------------------------------------------------------------
 resource "google_binary_authorization_policy" "this" {
-  count = var.enable_gke ? 1 : 0
+  count = var.enable_gke || var.enable_dr_cluster ? 1 : 0
 
   project = local.project_id
 

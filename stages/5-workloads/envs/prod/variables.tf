@@ -219,6 +219,17 @@ variable "gke_master_authorized_networks" {
   nullable = false
 }
 
+variable "gke_backup_retain_days" {
+  description = "Días que se conserva cada respaldo de Backup for GKE (plan diario)."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = try(var.gke_backup_retain_days >= 1 && floor(var.gke_backup_retain_days) == var.gke_backup_retain_days, false)
+    error_message = "gke_backup_retain_days debe ser un entero de al menos 1."
+  }
+}
+
 variable "enable_gke_backup_plan" {
   description = "Crea el plan de Backup for GKE del clúster."
   type        = bool
@@ -343,9 +354,9 @@ variable "sql_ssl_mode" {
 }
 
 variable "enable_sql_dr_replica" {
-  description = "Crea la réplica de lectura de Cloud SQL en dr_region (para promoverla en el simulacro de DR)."
+  description = "Crea la réplica de lectura de Cloud SQL en dr_region (para promoverla en la conmutación de DR; ver docs/runbooks/conmutacion-dr.md)."
   type        = bool
-  default     = false
+  default     = true
   nullable    = false
 }
 
@@ -454,5 +465,73 @@ variable "alert_emails" {
   description = "Correos que reciben las alertas del entorno. Vacío = las alertas se crean sin canal; Slack se agrega a mano en la consola."
   type        = list(string)
   default     = []
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------
+# DR: clúster GKE de respaldo en dr_region y respaldo de las VM
+# ---------------------------------------------------------------------------
+variable "enable_dr_cluster" {
+  description = "Crea el clúster GKE de respaldo en dr_region, con su plan de restauración desde el plan de respaldo del clúster primario. Apagado: se enciende en el simulacro o en la conmutación (ver docs/runbooks/conmutacion-dr.md). Requiere los rangos dr-gke-* de 3-networks/prod."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "gke_dr_zone" {
+  description = "Zona del clúster de respaldo (zonal), dentro de dr_region."
+  type        = string
+  default     = "us-east4-a"
+
+  validation {
+    condition     = can(regex("^us-east4-[a-z]$", var.gke_dr_zone))
+    error_message = "gke_dr_zone debe ser una zona de us-east4."
+  }
+}
+
+variable "gke_dr_master_cidr" {
+  description = "/28 del plano de control del clúster de respaldo. Plan de rangos: dev 172.16.0.0/28, qa 172.16.0.16/28, prod 172.16.0.32/28, prod-DR 172.16.0.48/28."
+  type        = string
+  default     = "172.16.0.48/28"
+
+  validation {
+    condition     = can(cidrhost(var.gke_dr_master_cidr, 0)) && endswith(var.gke_dr_master_cidr, "/28") && var.gke_dr_master_cidr != var.gke_master_cidr
+    error_message = "gke_dr_master_cidr debe ser un CIDR /28 válido y distinto de gke_master_cidr."
+  }
+}
+
+variable "gke_dr_node_count" {
+  description = "Nodos del clúster de respaldo mientras no recibe la carga (se escala al conmutar)."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = try(var.gke_dr_node_count >= 1 && floor(var.gke_dr_node_count) == var.gke_dr_node_count, false)
+    error_message = "gke_dr_node_count debe ser un entero de al menos 1."
+  }
+}
+
+variable "enable_vm_backup_plan" {
+  description = "Crea el plan diario de Backup and DR para VM (retención vm_backup_retention_days) en la bóveda común de 2-security. Requiere backupdr.backupVaults.associate sobre la bóveda."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "vm_backup_retention_days" {
+  description = "Días que se conserva cada respaldo de VM."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = try(var.vm_backup_retention_days >= 1 && floor(var.vm_backup_retention_days) == var.vm_backup_retention_days, false)
+    error_message = "vm_backup_retention_days debe ser un entero de al menos 1."
+  }
+}
+
+variable "backup_vm_ids" {
+  description = "VM que protege el plan: clave corta => ID de la instancia (projects/<p>/zones/<z>/instances/<vm>). Las VM de la MIG son efímeras (el autoescalador las recrea): solo se listan las que guardan estado."
+  type        = map(string)
+  default     = {}
   nullable    = false
 }
