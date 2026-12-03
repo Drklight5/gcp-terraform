@@ -323,6 +323,7 @@ El repositorio es público: la cuenta de facturación, el ID de la organización
 - `stages/`: raíces de despliegue.
 - `policies/`: políticas de organización y reglas de validación.
 - `tests/`: pruebas de integración (Terratest).
+- `scripts/`: `demo-up.sh`, `demo-down.sh` y `check-orphans.sh` para levantar y bajar la demo de un entorno y detectar recursos que cobran por hora.
 - [`docs/adr/`](docs/adr/README.md): decisiones de arquitectura (regiones, GKE o VM, CI/CD, PostgreSQL, NCC, Private Service Connect).
 - [`docs/runbooks/`](docs/runbooks/README.md): procedimientos operativos (alta de proyecto de aplicación, rotación de llaves, respuesta a drift, conmutación a DR).
 - [`docs/diagramas/`](docs/diagramas/README.md): diagramas de arquitectura 1 a 4 (las imágenes las agrega una persona).
