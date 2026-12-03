@@ -8,10 +8,21 @@ locals {
   # puntos: se sustituyen por guiones.
   onprem_zone_slug = replace(var.onprem_domain, ".", "-")
 
-  peering_domains = {
-    (local.onprem_zone_slug) = "${var.onprem_domain}."
-    googleapis               = "googleapis.com."
+  # Registros de contenedores: GKE y Cloud Run bajan imágenes de gcr.io y pkg.dev (Artifact
+  # Registry). Sin estas zonas resuelven a IPs públicas de Google y la política de red, que
+  # solo permite salir a restricted.googleapis.com, las niega: los nodos de GKE no arrancan.
+  registry_domains = {
+    "gcr-io"  = "gcr.io."
+    "pkg-dev" = "pkg.dev."
   }
+
+  peering_domains = merge(
+    {
+      (local.onprem_zone_slug) = "${var.onprem_domain}."
+      googleapis               = "googleapis.com."
+    },
+    local.registry_domains,
+  )
 
   # Una zona de peering por entorno y dominio.
   peering_zones = {
@@ -99,6 +110,47 @@ resource "google_dns_record_set" "googleapis_wildcard" {
   type         = "CNAME"
   ttl          = 300
   rrdatas      = ["restricted.googleapis.com."]
+}
+
+# gcr.io y pkg.dev hacia restricted.googleapis.com (199.36.153.4/30), como googleapis.com:
+# el dominio y sus subdominios (us-docker.pkg.dev, gke.gcr.io, ...) resuelven a las mismas IPs.
+resource "google_dns_managed_zone" "registries" {
+  for_each = local.registry_domains
+
+  project     = var.project_id
+  name        = "banorte-${var.environment}-dns-${each.key}"
+  dns_name    = each.value
+  description = "${each.value} hacia restricted.googleapis.com."
+  visibility  = "private"
+  labels      = local.common_labels
+
+  private_visibility_config {
+    networks {
+      network_url = var.hub_network_id
+    }
+  }
+}
+
+resource "google_dns_record_set" "registries_a" {
+  for_each = local.registry_domains
+
+  project      = var.project_id
+  managed_zone = google_dns_managed_zone.registries[each.key].name
+  name         = each.value
+  type         = "A"
+  ttl          = 300
+  rrdatas      = var.restricted_googleapis_ips
+}
+
+resource "google_dns_record_set" "registries_wildcard" {
+  for_each = local.registry_domains
+
+  project      = var.project_id
+  managed_zone = google_dns_managed_zone.registries[each.key].name
+  name         = "*.${each.value}"
+  type         = "CNAME"
+  ttl          = 300
+  rrdatas      = [each.value]
 }
 
 # Cada entorno consulta al hub los dominios que el hub resuelve.

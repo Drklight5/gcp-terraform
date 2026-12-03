@@ -67,8 +67,8 @@ run "peering_de_cada_entorno_al_hub" {
   command = plan
 
   assert {
-    condition     = length(google_dns_managed_zone.peering) == 6
-    error_message = "Debe haber una zona de peering por entorno y dominio (3 entornos x corp.local y googleapis.com)."
+    condition     = length(google_dns_managed_zone.peering) == 12
+    error_message = "Debe haber una zona de peering por entorno y dominio (3 entornos x corp.local, googleapis.com, gcr.io y pkg.dev)."
   }
 
   assert {
@@ -88,8 +88,8 @@ run "peering_de_cada_entorno_al_hub" {
   }
 
   assert {
-    condition     = toset([for z in google_dns_managed_zone.peering : z.dns_name]) == toset(["corp.local.", "googleapis.com."])
-    error_message = "Los entornos solo hacen peering de corp.local y googleapis.com."
+    condition     = toset([for z in google_dns_managed_zone.peering : z.dns_name]) == toset(["corp.local.", "googleapis.com.", "gcr.io.", "pkg.dev."])
+    error_message = "Los entornos solo hacen peering de corp.local, googleapis.com, gcr.io y pkg.dev."
   }
 }
 
@@ -112,6 +112,27 @@ run "googleapis_a_restricted" {
   }
 }
 
+# GKE baja sus imágenes de gcr.io y pkg.dev: sin estas zonas salen por IPs públicas de Google y
+# la política de red las niega.
+run "registros_a_restricted" {
+  command = plan
+
+  assert {
+    condition     = toset([for z in google_dns_managed_zone.registries : z.dns_name]) == toset(["gcr.io.", "pkg.dev."]) && alltrue([for z in google_dns_managed_zone.registries : z.visibility == "private"])
+    error_message = "Deben existir zonas privadas gcr.io y pkg.dev en el hub."
+  }
+
+  assert {
+    condition     = alltrue([for k, r in google_dns_record_set.registries_wildcard : r.type == "CNAME" && r.rrdatas == tolist([google_dns_managed_zone.registries[k].dns_name])]) && toset([for r in google_dns_record_set.registries_wildcard : r.name]) == toset(["*.gcr.io.", "*.pkg.dev."])
+    error_message = "*.gcr.io y *.pkg.dev deben ser CNAME al dominio, que resuelve a restricted.googleapis.com."
+  }
+
+  assert {
+    condition     = alltrue([for r in google_dns_record_set.registries_a : toset(r.rrdatas) == toset(["199.36.153.4", "199.36.153.5", "199.36.153.6", "199.36.153.7"])])
+    error_message = "gcr.io y pkg.dev deben resolver al rango 199.36.153.4/30."
+  }
+}
+
 run "solo_un_entorno" {
   command = plan
 
@@ -122,8 +143,8 @@ run "solo_un_entorno" {
   }
 
   assert {
-    condition     = length(google_dns_managed_zone.env) == 1 && length(google_dns_managed_zone.peering) == 2
-    error_message = "Con un solo entorno debe haber una zona privada y dos de peering."
+    condition     = length(google_dns_managed_zone.env) == 1 && length(google_dns_managed_zone.peering) == 4
+    error_message = "Con un solo entorno debe haber una zona privada y cuatro de peering."
   }
 }
 
@@ -169,7 +190,7 @@ run "etiquetas_en_todas_las_zonas" {
       for z in concat(
         values(google_dns_managed_zone.env),
         values(google_dns_managed_zone.peering),
-        [google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis]
+        concat([google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis], values(google_dns_managed_zone.registries))
       ) : alltrue([for k in ["env", "app", "owner", "cost_center", "managed_by"] : try(z.labels[k], "") != ""])
     ])
     error_message = "Todas las zonas deben llevar env, app, owner, cost_center y managed_by."
@@ -191,7 +212,7 @@ run "zonas_privadas_sin_cloud_logging_config" {
       for z in concat(
         values(google_dns_managed_zone.env),
         values(google_dns_managed_zone.peering),
-        [google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis]
+        concat([google_dns_managed_zone.onprem_forwarding, google_dns_managed_zone.googleapis], values(google_dns_managed_zone.registries))
       ) : z.visibility == "private" && length(z.cloud_logging_config) == 0
     ])
     error_message = "Las zonas privadas no admiten cloud_logging_config: Cloud DNS lo rechaza al aplicar."

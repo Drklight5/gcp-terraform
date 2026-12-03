@@ -7,7 +7,8 @@ Zonas de Cloud DNS privadas, de reenvío y de peering para el hub y los entornos
 | `banorte-<env>-dns-private` | `<env>.banorte.internal.` (dev, qa, prod) | VPC del entorno | Nombres internos de cada entorno |
 | `banorte-hub-dns-fwd-corp-local` | `corp.local.` | VPC hub | Reenvío al DNS on-premises (`onprem_dns_ip`), por las rutas de la VPN |
 | `banorte-hub-dns-googleapis` | `googleapis.com.` | VPC hub | `*.googleapis.com` → `restricted.googleapis.com` → `199.36.153.4/30` |
-| `banorte-<env>-dns-peer-<dominio>` | `corp.local.` y `googleapis.com.` | VPC del entorno | Cada entorno consulta al hub, que resuelve ambos dominios |
+| `banorte-hub-dns-gcr-io`, `banorte-hub-dns-pkg-dev` | `gcr.io.` y `pkg.dev.` | VPC hub | Registros de contenedores (gke.gcr.io, Artifact Registry) → `restricted.googleapis.com`. Sin ellas los nodos de GKE no bajan sus imágenes: la política de red solo deja salir a `199.36.153.4/30` |
+| `banorte-<env>-dns-peer-<dominio>` | `corp.local.`, `googleapis.com.`, `gcr.io.` y `pkg.dev.` | VPC del entorno | Cada entorno consulta al hub, que resuelve esos dominios |
 
 Los entornos no tienen zonas de reenvío ni de `googleapis.com` propias: las consultas pasan por peering al hub, así el reenvío a on-premises y las IPs de `restricted.googleapis.com` se administran en un solo lugar.
 

@@ -67,5 +67,13 @@ module "firewall" {
       target_tags = ["db"]
       ports       = ["5432"]
     }
+    # El plano de control de GKE (red de peering de Google) llega a los nodos: webhooks,
+    # exec y métricas. Con Shared VPC GKE no puede crear estas reglas por su cuenta.
+    gke-master-a-nodos = {
+      description = "El plano de control de GKE llega a los nodos."
+      priority    = 1200
+      ip_ranges   = var.gke_master_cidrs
+      ports       = ["443", "10250"]
+    }
   }
 }
