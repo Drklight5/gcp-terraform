@@ -15,6 +15,7 @@ exempt_types := {
 	"google_access_context_manager_service_perimeters",
 	"google_billing_budget", # budget_filter.labels filtra gasto; no etiqueta el presupuesto
 	"google_billing_project_info",
+	"google_binary_authorization_policy", # Política singleton del proyecto; el recurso no tiene labels
 	"google_essential_contacts_contact",
 	"google_folder",
 	"google_iam_deny_policy",
@@ -94,6 +95,7 @@ exempt_types := {
 	"google_compute_region_target_https_proxy",
 	"google_compute_region_target_tcp_proxy",
 	"google_compute_region_url_map",
+	"google_compute_security_policy", # Cloud Armor: el recurso no tiene labels
 	"google_compute_security_policy_rule",
 	"google_compute_ssl_certificate",
 	"google_compute_ssl_policy",
