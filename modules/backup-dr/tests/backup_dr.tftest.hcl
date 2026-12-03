@@ -206,6 +206,11 @@ run "plan_diario_de_30_dias_con_asociacion" {
   }
 
   assert {
+    condition     = google_backup_dr_backup_plan.this[0].project == "banorte-dev-bkp-prj" && google_backup_dr_backup_plan_association.this["vm1"].project == "banorte-dev-bkp-prj"
+    error_message = "Con la bóveda del módulo, plan y asociación van en project_id."
+  }
+
+  assert {
     condition     = google_backup_dr_backup_plan_association.this["vm1"].backup_plan_association_id == "banorte-dev-bkp-vm-diario-vm1" && google_backup_dr_backup_plan_association.this["vm1"].location == "us-central1"
     error_message = "La asociación debe nombrarse con la clave y estar en la región del plan."
   }
@@ -236,6 +241,11 @@ run "plan_en_boveda_existente" {
   assert {
     condition     = length(google_backup_dr_backup_vault.this) == 0 && google_backup_dr_backup_plan.this[0].backup_vault == var.existing_vault_id
     error_message = "Con create_vault = false el plan debe usar la bóveda existente."
+  }
+
+  assert {
+    condition     = google_backup_dr_backup_plan.this[0].project == "banorte-common-lab" && output.backup_plan_project_id == "banorte-common-lab"
+    error_message = "El plan debe crearse en el proyecto de la bóveda, no en el del recurso."
   }
 }
 

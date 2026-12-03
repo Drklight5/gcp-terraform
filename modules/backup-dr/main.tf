@@ -40,14 +40,19 @@ moved {
 locals {
   vault_id = var.create_vault ? google_backup_dr_backup_vault.this[0].id : var.existing_vault_id
   plan_id  = "banorte-${var.environment}-${var.domain}-${var.plan_name}"
+
+  # Backup and DR exige que el plan esté en el mismo proyecto que la bóveda. Con una bóveda
+  # existente (de otro proyecto) el plan va en el proyecto de esa bóveda; las asociaciones
+  # van en el proyecto del recurso (project_id) y apuntan al plan.
+  plan_project_id = var.create_vault ? var.project_id : try(split("/", var.existing_vault_id)[1], var.project_id)
 }
 
 # Plan de respaldo diario con retención configurable (30 días por defecto). El plan y la
-# bóveda deben estar en la misma región.
+# bóveda deben estar en la misma región y en el mismo proyecto.
 resource "google_backup_dr_backup_plan" "this" {
   count = var.create_backup_plan ? 1 : 0
 
-  project        = var.project_id
+  project        = local.plan_project_id
   location       = var.location
   backup_plan_id = local.plan_id
   description    = "Respaldo diario de ${var.plan_resource_type}, retención de ${var.backup_retention_days} días."
