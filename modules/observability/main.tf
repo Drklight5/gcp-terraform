@@ -167,7 +167,7 @@ locals {
       armor-blocks = {
         title      = "Bloqueos de Cloud Armor"
         doc        = "Cloud Armor negó más de ${var.thresholds.armor_blocks_count} peticiones en cinco minutos (política ${var.armor_policy_name}): posible ataque o regla demasiado estricta. Revisar los logs del balanceador con enforcedSecurityPolicy.outcome = DENY."
-        filter     = "metric.type=\"logging.googleapis.com/user/${local.armor_metric_name}\" AND resource.type=\"http_load_balancer\""
+        filter     = "metric.type=\"logging.googleapis.com/user/${local.armor_metric_name}\" AND resource.type=\"https_lb_rule\""
         comparison = "COMPARISON_GT"
         threshold  = var.thresholds.armor_blocks_count
         duration   = "0s"
