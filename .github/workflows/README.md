@@ -92,4 +92,18 @@ Antes de aplicar con `org` o `prod`, el workflow comprueba que el entorno exista
 - `apply` no evalúa las políticas OPA: depende de que `pr-plan` sea un check requerido.
 - La salida de Terraform queda en logs públicos. Solo se enmascaran la cuenta de facturación y el ID de la organización. El plan no se sube como artefacto.
 
-La detección de deriva (drift) y los entornos efímeros aún no están implementados (fase 6).
+## Workflows programados y de prueba
+
+Los tres solo se ejecutan a mano (`workflow_dispatch`) mientras se use la prueba gratuita: el `schedule` de cada uno está comentado. **El cron de GitHub usa UTC**; Ciudad de México está en UTC-6 todo el año (sin horario de verano desde 2022). Todos corren solo desde `main`.
+
+| Workflow | Qué hace | Cron (comentado) |
+|---|---|---|
+| `drift.yml` | `terraform plan -detailed-exitcode` de todas las raíces salvo `0-bootstrap` (se revisa a mano). Si alguna tiene cambios abre o actualiza el issue «Drift detectado». Una raíz de las etapas 3 o 5 cuyo plan solo propone crear todo (y sin recursos en el estado) se reporta como «apagada», no como deriva. Una raíz que no pudo planificarse hace fallar el workflow. | `0 12 * * *` (06:00 CDMX) |
+| `ephemeral-dev.yml` | `destroy` de `5-workloads/dev` y luego `3-networks/dev`; a la mañana, `apply` en orden inverso. `4-projects` y el hub no se tocan (un proyecto borrado deja su ID reservado ~30 días). Tras el destroy lista con `gcloud asset search-all-resources` lo que quede de dev y falla si hay huérfanos. | destroy `0 2 * * *` (20:00 CDMX), apply `0 13 * * *` (07:00 CDMX) |
+| `integration.yml` | Pruebas Terratest de `tests/integration` (storage, network-spoke, cloud-sql): cada una crea el módulo en un proyecto efímero, lo verifica y lo destruye. | `0 8 * * *` (02:00 CDMX) |
+
+Requisitos y ajustes:
+
+- `ephemeral-dev`: `apply-root.yml` acepta la entrada `destroy` (plan con `-destroy`). La búsqueda de huérfanos usa `SA_TF_ORG`, que necesita `roles/cloudasset.viewer` (o `owner`) en la organización. Las variables `EPHEMERAL_IGNORE_TYPES` y `EPHEMERAL_IGNORE_NAMES` (regex) ajustan lo que se considera «debe quedar arriba»; por defecto se ignoran el proyecto, las APIs habilitadas y las zonas DNS `banorte-dev-dns-*`. Si el destroy de `3-networks/dev` falla por zonas DNS del hub enlazadas a la VPC de dev, hay que desenlazarlas antes.
+- `integration`: variable `ITEST_FOLDER_ID` (carpeta de los proyectos efímeros); `SA_TF_PROJECTS` debe poder crear proyectos en ella y asociar la facturación. Sin `ITEST_*` las pruebas se omiten. Cada ejecución usa un ID de proyecto nuevo. Si una prueba muere sin llegar al destroy, quedan proyectos `banorte-itest-*`: bórralos a mano.
+- `drift` y `ephemeral-dev` usan `concurrency` sin cancelar, para no interrumpir un plan o un destroy.

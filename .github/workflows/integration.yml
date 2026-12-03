@@ -1,0 +1,83 @@
+name: integration
+
+# Pruebas de integración (Terratest, tests/integration): cada una crea un módulo real en un
+# proyecto efímero, comprueba que funciona y lo destruye, proyecto incluido (un ID de proyecto
+# borrado queda reservado unos 30 días: cada ejecución usa un ID nuevo).
+#
+# Cuestan dinero (Cloud SQL, KMS) y tardan: mientras se use la prueba gratuita solo se ejecutan
+# a mano (workflow_dispatch). Para activar la ejecución nocturna, descomentar `schedule`. El cron
+# de GitHub usa UTC: 08:00 UTC son las 02:00 en Ciudad de México (UTC-6 todo el año).
+#
+# Variables necesarias: vars.ITEST_FOLDER_ID (carpeta de los proyectos efímeros), y las ya
+# existentes WIF_PROVIDER y SA_TF_PROJECTS (debe poder crear proyectos en esa carpeta y
+# asociarlos a la cuenta de facturación) y el secreto GCP_BILLING_ACCOUNT.
+on:
+  # schedule:
+  #   - cron: "0 8 * * *"
+  workflow_dispatch:
+    #checkov:skip=CKV_GHA_7:Entradas de lista cerrada; no alteran el código que se prueba.
+    inputs:
+      prueba:
+        description: Qué prueba correr
+        required: true
+        default: all
+        type: choice
+        options: [all, TestStorage, TestNetworkSpoke, TestCloudSQL]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Sin cancelar: interrumpir una prueba deja proyectos efímeros a medias.
+  group: integration
+  cancel-in-progress: false
+
+jobs:
+  terratest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write # Token OIDC para Workload Identity Federation.
+    env:
+      ITEST_FOLDER_ID: ${{ vars.ITEST_FOLDER_ID }}
+      ITEST_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+      MASK_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
+      PRUEBA: ${{ inputs.prueba || 'all' }}
+    steps:
+      - name: Solo desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::integration solo se ejecuta desde la rama main."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.16.0"
+          terraform_wrapper: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tests/integration/go.mod
+          cache-dependency-path: tests/integration/go.sum
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_TF_PROJECTS }}
+
+      - name: go test
+        working-directory: tests/integration
+        shell: bash
+        run: |
+          args=()
+          if [ "$PRUEBA" != "all" ]; then args+=(-run "^${PRUEBA}$"); fi
+          # La salida va a archivo y solo se imprime enmascarada (el repositorio es público).
+          rc=0
+          go test -v -timeout 80m -count=1 "${args[@]}" ./... >"$RUNNER_TEMP/go-test.log" 2>&1 || rc=$?
+          python3 "$GITHUB_WORKSPACE/.github/scripts/mask.py" "$RUNNER_TEMP/go-test.log"
+          exit "$rc"
