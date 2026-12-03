@@ -5,8 +5,8 @@
 # Usa `gcloud asset search-all-resources` sobre la organización y busca estos tipos:
 #   instancias de VM, clústeres de GKE, instancias de Cloud SQL y de Redis (Memorystore),
 #   instancias de Filestore, túneles VPN, gateways NAT (configurados en los Cloud Router),
-#   endpoints de Cloud IDS, reglas de reenvío (regionales y globales) y direcciones IP reservadas
-#   (regionales y globales).
+#   endpoints de Cloud IDS, reglas de reenvío y direcciones IP reservadas (las búsquedas de
+#   ForwardingRule y Address incluyen también las globales).
 #
 # Uso: scripts/check-orphans.sh [--org <id>] [--ignore <regex>] [--dry-run]
 #   --org <id>       ID numérico de la organización (por defecto, $GCP_ORG_ID).
@@ -51,9 +51,7 @@ TYPES=(
   compute.googleapis.com/Router        # aloja los gateways NAT: se revisan abajo
   ids.googleapis.com/Endpoint
   compute.googleapis.com/ForwardingRule
-  compute.googleapis.com/GlobalForwardingRule
   compute.googleapis.com/Address
-  compute.googleapis.com/GlobalAddress
 )
 TYPES_CSV="$(IFS=,; echo "${TYPES[*]}")"
 
