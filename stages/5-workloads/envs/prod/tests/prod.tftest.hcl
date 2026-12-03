@@ -42,10 +42,20 @@ override_data {
           region = "us-central1"
           cidr   = "10.30.16.0/20"
         }
+        dr = {
+          id     = "projects/banorte-common-lab/regions/us-east4/subnetworks/banorte-prod-net-subnet-dr"
+          name   = "banorte-prod-net-subnet-dr"
+          region = "us-east4"
+          cidr   = "10.30.128.0/20"
+        }
       }
       gke_secondary_ranges = {
         pods     = "gke-pods"
         services = "gke-services"
+      }
+      dr_gke_secondary_ranges = {
+        pods     = "dr-gke-pods"
+        services = "dr-gke-services"
       }
     }
   }
@@ -75,6 +85,7 @@ override_data {
           secrets   = "projects/banorte-common-lab/locations/us-east4/keyRings/banorte-common-sec-kr/cryptoKeys/banorte-common-sec-secrets"
         }
       }
+      backup_vault_id = "projects/banorte-common-lab/locations/us-central1/backupVaults/banorte-common-bkp-vault"
       secret_ids = {
         db-password = "projects/banorte-common-lab/secrets/banorte-common-sec-db-password"
       }
@@ -313,3 +324,114 @@ run "alertas_con_correo" {
   }
 }
 
+run "dr_por_defecto" {
+  command = plan
+
+  assert {
+    condition     = var.enable_sql_dr_replica == true && var.dr_region == "us-east4"
+    error_message = "Prod crea la réplica de Cloud SQL en us-east4 por defecto."
+  }
+
+  assert {
+    condition     = length(module.gke_dr) == 0 && length(google_gke_backup_restore_plan.dr) == 0
+    error_message = "El clúster de respaldo y su plan de restauración están apagados por defecto."
+  }
+
+  assert {
+    condition     = length(module.gke) == 1 && var.enable_gke_backup_plan == true && var.gke_backup_retain_days == 30
+    error_message = "El plan de Backup for GKE del clúster primario es diario con retención de 30 días."
+  }
+
+  assert {
+    condition     = length(module.vm_backup) == 1 && var.vm_backup_retention_days == 30
+    error_message = "El plan de Backup and DR para VM existe por defecto."
+  }
+}
+
+run "cluster_de_respaldo_en_us_east4" {
+  command = plan
+
+  variables {
+    enable_dr_cluster = true
+  }
+
+  assert {
+    condition     = length(module.gke_dr) == 1 && length(google_gke_backup_restore_plan.dr) == 1
+    error_message = "Con enable_dr_cluster se crean el clúster de respaldo y su plan de restauración."
+  }
+
+  assert {
+    condition     = google_gke_backup_restore_plan.dr[0].location == "us-east4" && google_gke_backup_restore_plan.dr[0].name == "banorte-prod-appdr-gke-restore"
+    error_message = "El plan de restauración debe estar en us-east4."
+  }
+
+  assert {
+    condition     = google_gke_backup_restore_plan.dr[0].restore_config[0].volume_data_restore_policy == "RESTORE_VOLUME_DATA_FROM_BACKUP"
+    error_message = "La restauración debe incluir los datos de los volúmenes."
+  }
+}
+
+run "cluster_de_respaldo_sin_gke_primario" {
+  command = plan
+
+  variables {
+    enable_dr_cluster = true
+    enable_gke        = false
+  }
+
+  assert {
+    condition     = length(module.gke_dr) == 1 && length(google_gke_backup_restore_plan.dr) == 0
+    error_message = "Sin clúster primario no hay plan de respaldo del que restaurar."
+  }
+
+  assert {
+    condition     = length(google_binary_authorization_policy.this) == 1 && length(google_service_account.app) >= 1
+    error_message = "El clúster de respaldo necesita su cuenta de servicio y la política de Binary Authorization."
+  }
+}
+
+run "vm_en_el_plan_de_respaldo" {
+  command = plan
+
+  variables {
+    backup_vm_ids = { db1 = "projects/banorte-common-lab-app/zones/us-central1-a/instances/banorte-prod-app-db1" }
+  }
+
+  assert {
+    condition     = length(module.vm_backup[0].association_ids) == 1
+    error_message = "La VM debe quedar asociada al plan."
+  }
+}
+
+run "sin_plan_de_vm" {
+  command = plan
+
+  variables {
+    enable_vm_backup_plan = false
+  }
+
+  assert {
+    condition     = length(module.vm_backup) == 0
+    error_message = "enable_vm_backup_plan = false no crea el plan."
+  }
+}
+
+run "rechaza_zona_dr_fuera_de_us_east4" {
+  command = plan
+
+  variables {
+    gke_dr_zone = "us-central1-a"
+  }
+
+  expect_failures = [var.gke_dr_zone]
+}
+
+run "rechaza_master_cidr_dr_igual_al_primario" {
+  command = plan
+
+  variables {
+    gke_dr_master_cidr = "172.16.0.32/28"
+  }
+
+  expect_failures = [var.gke_dr_master_cidr]
+}

@@ -17,6 +17,7 @@ exempt_types := {
 	"google_billing_project_info",
 	"google_cloud_asset_organization_feed", # Feed de Cloud Asset Inventory: el recurso no tiene labels
 	"google_binary_authorization_policy", # Política singleton del proyecto; el recurso no tiene labels
+	"google_backup_dr_backup_plan_association", # Asociación plan-recurso de Backup and DR; el recurso no tiene labels
 	"google_essential_contacts_contact",
 	"google_folder",
 	"google_iam_deny_policy",

@@ -50,6 +50,8 @@ variable "subnet_cidrs" {
   type = object({
     primary          = string
     dr               = optional(string)
+    dr_gke_pods      = optional(string)
+    dr_gke_services  = optional(string)
     gke_pods         = string
     gke_services     = string
     gke_nodes        = string
@@ -63,6 +65,8 @@ variable "subnet_cidrs" {
     gke_pods         = "10.30.64.0/18"
     managed_services = "10.30.240.0/20"
     dr               = "10.30.128.0/20"
+    dr_gke_services  = "10.30.160.0/22"
+    dr_gke_pods      = "10.30.192.0/20"
   }
 }
 

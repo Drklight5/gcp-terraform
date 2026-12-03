@@ -2,7 +2,7 @@
 
 Cargas de cada entorno en el proyecto de servicio que creó `4-projects` (`banorte-common-lab-app` con `project_layout = single`): GKE, MIG, Cloud Run, Cloud SQL, Memorystore, Storage, Filestore, Cloud Armor y los balanceadores. Una raíz por entorno en `envs/{dev,qa,prod}`, con prefijo de estado `5-workloads/<entorno>` y promoción dev → qa → prod. Se ejecuta como `sa-tf-workloads`.
 
-Las tres raíces tienen los mismos archivos y solo cambian los valores por defecto de `variables.tf`, la validación de `environment` y las pruebas.
+Las tres raíces tienen los mismos archivos y solo cambian los valores por defecto de `variables.tf`, la validación de `environment` y las pruebas; `prod` suma `dr.tf` y las variables de DR.
 
 | Archivo | Contenido |
 |---|---|
@@ -11,6 +11,7 @@ Las tres raíces tienen los mismos archivos y solo cambian los valores por defec
 | `workloads.tf` | `gke`, `compute-mig`, `cloud-run`, `cloud-sql`, `memorystore`, `storage` y `filestore` |
 | `edge.tf` | `cloud-armor` y `load-balancer` |
 | `observability.tf` | `observability`: alertas de CPU (MIG y GKE), Cloud SQL, 5xx del balanceador y bloqueos de Cloud Armor; uptime check contra el balanceador; dashboard. `enable_observability` y `alert_emails` (sin correos, las alertas no notifican a nadie) |
+| `dr.tf` (solo prod) | Clúster GKE de respaldo en `us-east4` (`enable_dr_cluster`, apagado), su plan de restauración de Backup for GKE y el plan diario de Backup and DR para VM (`modules/backup-dr`, bóveda común de 2-security). Procedimiento: `docs/runbooks/conmutacion-dr.md` |
 | `demo.tfvars` | Conjunto pequeño del laboratorio (`-var-file=demo.tfvars`) |
 
 ## Qué se crea según el entorno
@@ -23,7 +24,7 @@ Lo caro se activa con `enable_*`. El CI no carga `demo.tfvars` ni `terraform.tfv
 | GKE (`enable_gke`) | apagado | zonal | regional, con plan de Backup for GKE |
 | Plano de control GKE | `172.16.0.0/28` | `172.16.0.16/28` | `172.16.0.32/28` |
 | Cloud SQL | `db-custom-1-3840` ZONAL | `db-custom-1-3840` ZONAL | `db-custom-2-7680` REGIONAL |
-| Réplica de DR (`enable_sql_dr_replica`) | apagada | apagada | apagada: se enciende para el simulacro |
+| Réplica de DR (`enable_sql_dr_replica`) | apagada | apagada | **encendida** (`us-east4`) |
 | Memorystore | BASIC | BASIC | STANDARD_HA |
 | Filestore | apagado | apagado | apagado (mínimo 1 TiB) |
 | Balanceador interno | apagado | apagado | apagado |
@@ -69,12 +70,13 @@ Lo que las pruebas con proveedores simulados no ven sale en el primer apply.
 
 1. `secretmanager.secretAccessor` y `secretmanager.viewer` para `sa-tf-workloads` sobre `banorte-common-sec-db-password`, con una versión cargada: Cloud SQL lee la contraseña con un recurso efímero.
 2. Llaves `run` y `redis` en `key_names`. Mientras no existan, Cloud Run usa la llave `secrets` y Memorystore la `storage` (`kms_key_names`); al crearlas, poner `{ run = "run", redis = "redis" }`.
-3. `backupdr.backupVaults.associate` sobre `banorte-common-bkp-vault`, para los planes de Backup and DR (esta etapa aún no los crea).
+3. `backupdr.backupVaults.associate` sobre `banorte-common-bkp-vault`, para el plan de Backup and DR de las VM (`enable_vm_backup_plan`, solo prod; sin ese permiso el plan o sus asociaciones fallan en el apply).
 
 **3-networks:**
 
 1. **Firewall de GKE con Shared VPC.** GKE intenta crear sus reglas en el host y su agente no puede (la condición de 1-org solo permite tres roles). Hay que crearlas en la política de red de `envs/<env>` (`modules/firewall`): entrada desde el `/28` del plano de control a los nodos, TCP 443 y 10250. Los health checks ya los permite la política jerárquica. **Sin esto, con `enable_gke` los nodos no se registran.**
-2. **Balanceador interno** (`enable_internal_lb`): una subred proxy-only (`REGIONAL_MANAGED_PROXY`) en la VPC y una regla de entrada desde ella hacia los backends. `network-spoke` no la crea.
+2. **Clúster GKE de respaldo (prod, `enable_dr_cluster`):** `3-networks/prod` ya define los rangos `dr-gke-pods` y `dr-gke-services` en la subred DR (aplicar antes) y hace falta la misma regla de entrada que el clúster primario, desde `172.16.0.48/28` (plano de control DR).
+3. **Balanceador interno** (`enable_internal_lb`): una subred proxy-only (`REGIONAL_MANAGED_PROXY`) en la VPC y una regla de entrada desde ella hacia los backends. `network-spoke` no la crea.
 
 **Otros:**
 

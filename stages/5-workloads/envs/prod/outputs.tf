@@ -57,3 +57,18 @@ output "filestore_ip_addresses" {
   description = "IP de Filestore (vacío si está apagado)."
   value       = module.filestore.ip_addresses
 }
+
+output "dr_cluster_name" {
+  description = "Nombre del clúster GKE de respaldo (null con enable_dr_cluster = false)."
+  value       = try(module.gke_dr[0].cluster_name, null)
+}
+
+output "dr_restore_plan" {
+  description = "Plan de restauración de Backup for GKE en dr_region (null si no aplica)."
+  value       = try(google_gke_backup_restore_plan.dr[0].name, null)
+}
+
+output "vm_backup_plan_id" {
+  description = "ID del plan diario de Backup and DR para VM (null si está apagado)."
+  value       = try(module.vm_backup[0].backup_plan_id, null)
+}

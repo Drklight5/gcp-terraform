@@ -39,6 +39,7 @@ module "gke" {
   deletion_protection = var.deletion_protection
   enable_backup_plan  = var.enable_gke_backup_plan
   backup_kms_key_id   = var.enable_gke_backup_plan ? local.kms_key_ids["gke"] : null
+  backup_retain_days  = var.gke_backup_retain_days
 
   labels = local.labels
 

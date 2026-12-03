@@ -17,7 +17,9 @@ locals {
       var.subnet_cidrs.gke_nodes,
       var.subnet_cidrs.managed_services,
     ],
-    var.subnet_cidrs.dr != null ? [var.subnet_cidrs.dr] : []
+    var.subnet_cidrs.dr != null ? [var.subnet_cidrs.dr] : [],
+    var.subnet_cidrs.dr_gke_pods != null ? [var.subnet_cidrs.dr_gke_pods] : [],
+    var.subnet_cidrs.dr_gke_services != null ? [var.subnet_cidrs.dr_gke_services] : [],
   )
 
   managed_services_address       = split("/", var.subnet_cidrs.managed_services)[0]
@@ -102,6 +104,19 @@ resource "google_compute_subnetwork" "dr" {
   network                  = google_compute_network.spoke.id
   ip_cidr_range            = var.subnet_cidrs.dr != null ? var.subnet_cidrs.dr : "0.0.0.0/32"
   private_ip_google_access = true
+
+  # Rangos secundarios para el clúster GKE de respaldo (opcionales).
+  dynamic "secondary_ip_range" {
+    for_each = var.subnet_cidrs.dr_gke_pods != null && var.subnet_cidrs.dr_gke_services != null ? {
+      "dr-gke-pods"     = var.subnet_cidrs.dr_gke_pods
+      "dr-gke-services" = var.subnet_cidrs.dr_gke_services
+    } : {}
+
+    content {
+      range_name    = secondary_ip_range.key
+      ip_cidr_range = secondary_ip_range.value
+    }
+  }
 
   log_config {
     aggregation_interval = "INTERVAL_5_SEC"

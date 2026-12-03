@@ -183,3 +183,31 @@ run "rango_de_servicios_administrados_con_etiquetas" {
     error_message = "google_compute_global_address.managed_services debe llevar env, app, owner, cost_center y managed_by."
   }
 }
+
+run "subred_dr_con_rangos_para_gke" {
+  command = plan
+
+  variables {
+    hub_ncc_hub_id = "projects/test/locations/global/hubs/hub"
+    subnet_cidrs = {
+      primary          = "10.10.0.0/20"
+      dr               = "10.10.128.0/20"
+      dr_gke_services  = "10.10.160.0/22"
+      dr_gke_pods      = "10.10.192.0/20"
+      gke_pods         = "10.10.64.0/18"
+      gke_services     = "10.10.32.0/20"
+      gke_nodes        = "10.10.16.0/20"
+      managed_services = "10.10.240.0/20"
+    }
+  }
+
+  assert {
+    condition     = toset([for r in google_compute_subnetwork.dr[0].secondary_ip_range : r.range_name]) == toset(["dr-gke-pods", "dr-gke-services"])
+    error_message = "La subred DR debe tener los rangos dr-gke-pods y dr-gke-services."
+  }
+
+  assert {
+    condition     = output.dr_gke_secondary_ranges.pods == "dr-gke-pods"
+    error_message = "La salida debe nombrar los rangos secundarios de DR."
+  }
+}

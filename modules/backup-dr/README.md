@@ -8,7 +8,9 @@ Bóveda de respaldos de Backup and DR (`google_backup_dr_backup_vault`) con rete
 - `access_restriction` vale `WITHIN_ORGANIZATION` por defecto. CMEK opcional (`kms_key_id`), en la misma región que la bóveda.
 - `deletion_policy = PREVENT` por defecto: Terraform no destruye la bóveda. Usa `DELETE` solo en pruebas; una bóveda con respaldos puede no poder borrarse aunque Terraform lo intente.
 - No se expone `effective_time` (bloqueo de la bóveda) para no introducir un cambio que no se pueda deshacer.
-- Los planes de respaldo y la asociación de recursos no se crean aquí.
+- **Plan de respaldo (`create_backup_plan`):** plan diario (`banorte-<entorno>-<dominio>-<plan_name>`, regla `diario`) con retención de `backup_retention_days` (30 por defecto), ventana desde `backup_start_hour` y `backup_window_hours` horas. Con la bóveda del módulo, la retención del plan no puede ser menor que `minimum_retention_days`.
+- **Asociación (`associations`):** mapa clave => ID del recurso (instancia o disco). El plan y la bóveda deben estar en la misma región. Quien aplica necesita `backupdr.backupVaults.associate` sobre la bóveda.
+- **Bóveda existente:** con `create_vault = false` y `existing_vault_id` el plan usa otra bóveda (por ejemplo la común de 2-security) y el módulo no crea ninguna. La bóveda pasó a `count`: un `moved` conserva el estado de quienes ya la tenían.
 
 ## Uso
 
@@ -21,6 +23,23 @@ module "backup_dr" {
   domain                 = "bkp"
   minimum_retention_days = 14
   labels                 = { env = "common", app = "landing-zone", owner = "equipo-plataforma", cost_center = "0000" }
+}
+```
+
+Plan diario sobre una bóveda existente, con una VM asociada:
+
+```hcl
+module "backup_dr" {
+  source = "../../modules/backup-dr"
+
+  project_id         = "banorte-common-lab-app"
+  environment        = "prod"
+  domain             = "app"
+  create_vault       = false
+  existing_vault_id  = "projects/banorte-common-lab/locations/us-central1/backupVaults/banorte-common-bkp-vault"
+  create_backup_plan = true
+  associations       = { vm1 = google_compute_instance.vm1.id }
+  labels             = { env = "prod", app = "landing-zone", owner = "equipo-plataforma", cost_center = "0000" }
 }
 ```
 
