@@ -117,7 +117,7 @@ variable "create_vault" {
 }
 
 variable "existing_vault_id" {
-  description = "ID de la bóveda existente (projects/<p>/locations/<l>/backupVaults/<id>), en la misma región que location. Solo con create_vault = false."
+  description = "ID de la bóveda existente (projects/<p>/locations/<l>/backupVaults/<id>), en la misma región que location. Solo con create_vault = false: el plan se crea en el proyecto de esa bóveda."
   type        = string
   default     = null
 

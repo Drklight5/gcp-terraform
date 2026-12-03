@@ -22,3 +22,8 @@ output "association_ids" {
   description = "ID de cada asociación plan-recurso, por clave."
   value       = { for k, a in google_backup_dr_backup_plan_association.this : k => a.name }
 }
+
+output "backup_plan_project_id" {
+  description = "Proyecto donde vive el plan de respaldo (el de la bóveda); null con create_backup_plan = false."
+  value       = var.create_backup_plan ? local.plan_project_id : null
+}

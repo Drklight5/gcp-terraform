@@ -277,3 +277,22 @@ run "rangos_secundarios_y_cuenta_por_variable" {
     error_message = "Autoescalado y cuenta de servicio deben venir de variables."
   }
 }
+
+# La política de la organización constraints/compute.requireShieldedVm también evalúa el pool
+# por defecto, que GKE crea antes de borrarlo.
+run "pool_por_defecto_con_secure_boot" {
+  command = plan
+
+  assert {
+    condition = (
+      google_container_cluster.this.node_config[0].shielded_instance_config[0].enable_secure_boot == true &&
+      google_container_cluster.this.node_config[0].shielded_instance_config[0].enable_integrity_monitoring == true
+    )
+    error_message = "El pool por defecto debe tener Secure Boot e integridad: la política requireShieldedVm lo exige."
+  }
+
+  assert {
+    condition     = google_container_cluster.this.node_config[0].boot_disk_kms_key == var.boot_disk_kms_key_id && google_container_cluster.this.node_config[0].service_account == var.service_account_email
+    error_message = "El pool por defecto debe usar la llave CMEK y la cuenta de servicio de los nodos."
+  }
+}
