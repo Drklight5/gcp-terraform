@@ -13,6 +13,11 @@ output "external_url_map_id" {
   value       = try(google_compute_url_map.external[0].id, null)
 }
 
+output "external_url_map_name" {
+  description = "Nombre del URL map del balanceador global, para filtrar sus métricas (null si enable_external = false)."
+  value       = try(google_compute_url_map.external[0].name, null)
+}
+
 output "external_backend_service_ids" {
   description = "IDs de los backend services globales, por nombre de backend."
   value       = { for k, b in google_compute_backend_service.external : k => b.id }
