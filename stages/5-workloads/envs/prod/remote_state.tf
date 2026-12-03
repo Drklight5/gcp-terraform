@@ -16,6 +16,31 @@ data "terraform_remote_state" "networks" {
     bucket = var.state_bucket
     prefix = "3-networks/${var.environment}"
   }
+
+  # Mientras 3-networks/<entorno> no se haya aplicado, el estado está vacío y las salidas no
+  # existen: estos valores dejan que el plan (pr-plan) se evalúe. Aplicar con ellos falla en la
+  # API: primero hay que aplicar la etapa 3 del entorno.
+  defaults = {
+    network_id = "projects/pendiente/global/networks/pendiente-aplicar-3-networks"
+    subnets = {
+      app = {
+        id     = "projects/pendiente/regions/us-central1/subnetworks/pendiente-aplicar-3-networks-app"
+        name   = "pendiente-aplicar-3-networks-app"
+        region = "us-central1"
+        cidr   = "10.255.0.0/24"
+      }
+      gke = {
+        id     = "projects/pendiente/regions/us-central1/subnetworks/pendiente-aplicar-3-networks-gke"
+        name   = "pendiente-aplicar-3-networks-gke"
+        region = "us-central1"
+        cidr   = "10.255.1.0/24"
+      }
+    }
+    gke_secondary_ranges = {
+      pods     = "gke-pods"
+      services = "gke-services"
+    }
+  }
 }
 
 data "terraform_remote_state" "security" {
