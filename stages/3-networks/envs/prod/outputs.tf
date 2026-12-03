@@ -23,6 +23,11 @@ output "gke_secondary_ranges" {
   value       = module.spoke.gke_secondary_ranges
 }
 
+output "dr_gke_secondary_ranges" {
+  description = "Rangos secundarios de la subred DR para el clúster GKE de respaldo (null si no hay)."
+  value       = module.spoke.dr_gke_secondary_ranges
+}
+
 output "network_policy_id" {
   description = "ID de la política de firewall de red asociada a la VPC."
   value       = module.firewall.network_policy_id

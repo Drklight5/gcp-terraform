@@ -36,12 +36,14 @@ variable "subnet_cidrs" {
   type = object({
     primary          = string
     dr               = optional(string)
+    dr_gke_pods      = optional(string)
+    dr_gke_services  = optional(string)
     gke_pods         = string
     gke_services     = string
     gke_nodes        = string
     managed_services = string
   })
-  description = "CIDRs de la red spoke: primary (subred app), gke_nodes (subred GKE con rangos secundarios gke_pods/gke_services), managed_services (reserva de peering VPC para Cloud SQL/Memorystore), dr (subred DR opcional)."
+  description = "CIDRs de la red spoke: primary (subred app), gke_nodes (subred GKE con rangos secundarios gke_pods/gke_services), managed_services (reserva de peering VPC para Cloud SQL/Memorystore), dr (subred DR opcional) y dr_gke_pods/dr_gke_services (rangos secundarios de la subred DR para un clúster GKE de respaldo; ambos o ninguno)."
 }
 
 variable "onprem_cidrs" {
