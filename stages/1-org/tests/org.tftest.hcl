@@ -30,6 +30,7 @@ override_data {
       service_accounts = {
         security = "sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
         projects = "sa-tf-projects@terraform-bnt.iam.gserviceaccount.com"
+        workloads = "sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
       }
     }
   }
@@ -411,6 +412,11 @@ run "permisos_de_sa_tf_security" {
   assert {
     condition     = google_project_iam_member.tf_security_backup.role == "roles/backupdr.admin" && google_project_iam_member.tf_security_backup.member == "serviceAccount:sa-tf-security@terraform-bnt.iam.gserviceaccount.com"
     error_message = "sa-tf-security debe administrar la bóveda de respaldos en el proyecto de respaldos."
+  }
+
+  assert {
+    condition     = google_project_iam_member.tf_workloads_backup.role == "roles/backupdr.backupvaultAdmin" && google_project_iam_member.tf_workloads_backup.project == "banorte-common-lab" && google_project_iam_member.tf_workloads_backup.member == "serviceAccount:sa-tf-workloads@terraform-bnt.iam.gserviceaccount.com"
+    error_message = "sa-tf-workloads debe poder asociar planes a la bóveda de respaldos."
   }
 
   assert {

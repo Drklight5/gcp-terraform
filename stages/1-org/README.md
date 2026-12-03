@@ -83,6 +83,12 @@ KMS, Secret Manager y Access Context Manager los tiene a nivel organización des
 | `roles/backupdr.admin` | proyecto de respaldos | Crear la bóveda de Backup and DR. |
 | `roles/serviceusage.serviceUsageConsumer` | proyecto de seguridad | Crear el agente de servicio de Secret Manager, necesario para el CMEK de los secretos. |
 
+## Permiso de sa-tf-workloads sobre la bóveda de respaldos
+
+| Rol | Proyecto | Para qué |
+|---|---|---|
+| `roles/backupdr.backupvaultAdmin` | proyecto de respaldos | `backupdr.backupVaults.associate`: asociar el plan de respaldo de VM de `5-workloads/prod` a la bóveda común. Es el rol más acotado que incluye ese permiso; cubre toda la bóveda del proyecto. |
+
 ## Observabilidad de la organización
 
 `observability.tf` usa `modules/observability` en el proyecto del hub (donde 3-networks crea los túneles):

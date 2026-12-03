@@ -135,6 +135,16 @@ resource "google_project_iam_member" "tf_security_backup" {
   member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["security"]}"
 }
 
+# sa-tf-workloads asocia el plan de respaldo de VM de 5-workloads/prod a la bóveda común
+# (backupdr.backupVaults.associate). backupvaultAdmin es el rol más acotado que lo incluye
+# (no hay rol con solo ese permiso y sa-tf-org no puede crear roles personalizados). Un rol
+# de proyecto cubre la bóveda: aceptable en el laboratorio, donde solo hay una.
+resource "google_project_iam_member" "tf_workloads_backup" {
+  project = module.projects[local.project_key["common_backup"]].project_id
+  role    = "roles/backupdr.backupvaultAdmin"
+  member  = "serviceAccount:${data.terraform_remote_state.bootstrap.outputs.service_accounts["workloads"]}"
+}
+
 resource "google_project_iam_member" "tf_security_identity" {
   project = module.projects[local.project_key["common_security"]].project_id
   role    = "roles/serviceusage.serviceUsageConsumer" # Crear el agente de servicio de Secret Manager (CMEK).
